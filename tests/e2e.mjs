@@ -902,19 +902,33 @@ await page.fill('#c-q', 'Autre question'); await page.click('#c-envoi');
 await page.waitForFunction(() => document.getElementById('c-envoi') && !document.getElementById('c-envoi').disabled);
 ok(await page.inputValue('#c-q') === '', 'Coach : le champ est vide après l\'envoi (pas de brouillon fantôme)');
 
-console.log('Scan par photo (appareil photo d\'iOS, aucune autorisation caméra)');
-{ // photo PNG d'un code EAN-13 dessiné dans la page (null : photo sans code)
-  const photoCode = code => page.evaluate(c => {
-    const L = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
-    const R = L.map(x => x.replace(/./g, b => b === '1' ? '0' : '1')), G = R.map(x => x.split('').reverse().join(''));
-    const PAR = ['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
-    const cv = document.createElement('canvas'); cv.width = 1200; cv.height = 900; const x = cv.getContext('2d');
-    x.fillStyle = '#fff'; x.fillRect(0, 0, 1200, 900);
-    if (c) { const d = c.split('').map(Number), p = PAR[d[0]]; let bits = '101';
+console.log('Scan code-barres (vidéo en direct, photo en secours)');
+{ // dessin d'un code EAN-13 (sert pour la caméra simulée et pour les photos)
+  await page.evaluate(() => {
+    window.__ean = (x, c, W, H) => {
+      const L = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
+      const R = L.map(v => v.replace(/./g, b => b === '1' ? '0' : '1')), G = R.map(v => v.split('').reverse().join(''));
+      const PAR = ['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
+      const d = c.split('').map(Number), p = PAR[d[0]]; let bits = '101';
       for (let i = 1; i <= 6; i++) bits += (p[i - 1] === 'L' ? L : G)[d[i]];
       bits += '01010'; for (let i = 7; i <= 12; i++) bits += R[d[i]]; bits += '101';
-      x.fillStyle = '#000'; const m = 6, x0 = (1200 - bits.length * m) / 2;
-      [...bits].forEach((b, i) => { if (b === '1') x.fillRect(x0 + i * m, 250, m, 400); }); }
+      const m = Math.floor(W * 0.8 / bits.length), x0 = (W - bits.length * m) / 2;
+      x.fillStyle = '#000'; [...bits].forEach((b, i) => { if (b === '1') x.fillRect(x0 + i * m, H * 0.3, m, H * 0.4); });
+    };
+    // caméra simulée : flux d'un canvas (blanc, ou le code window.__codeVu) ; délai et refus réglables
+    window.__gum = 0; window.__pistes = []; window.__codeVu = ''; window.__gumDelai = 0; window.__gumRefus = false;
+    navigator.mediaDevices.getUserMedia = () => { window.__gum++;
+      return new Promise((res, rej) => setTimeout(() => {
+        if (window.__gumRefus) { const e = new Error('Permission denied'); e.name = 'NotAllowedError'; return rej(e); }
+        const cv = document.createElement('canvas'); cv.width = 640; cv.height = 480; const x = cv.getContext('2d');
+        let k = 0; const tick = () => { x.fillStyle = '#fff'; x.fillRect(0, 0, 640, 480); if (window.__codeVu) window.__ean(x, window.__codeVu, 640, 480); x.fillRect(0, 0, 1 + (k++ % 2), 1); };
+        tick(); setInterval(tick, 100);
+        const st = cv.captureStream(10); window.__pistes.push(...st.getTracks()); res(st);
+      }, window.__gumDelai)); };
+  });
+  const photoCode = code => page.evaluate(c => {
+    const cv = document.createElement('canvas'); cv.width = 1200; cv.height = 900; const x = cv.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, 1200, 900); if (c) window.__ean(x, c, 1200, 900);
     return cv.toDataURL('image/png').split(',')[1];
   }, code);
   const photographie = async (sel, code) => {
@@ -923,26 +937,64 @@ console.log('Scan par photo (appareil photo d\'iOS, aucune autorisation caméra)
     return fc;
   };
   const lu = () => page.waitForFunction(() => S.ajout.scan.etat === 'pret' && !scanLecture, null, { timeout: 20000 });
+  const etat = e => page.waitForFunction(x => S.ajout.scan.etat === x, e, { timeout: 15000 });
+  const vives = () => page.evaluate(() => window.__pistes.filter(t => t.readyState === 'live').length);
+  const quitteEtRevient = () => page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange'));
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); });
   await page.click('nav button[data-vue="ajout"]');
-  await page.evaluate(() => { S.ajout.resultat = null; S.ajout.ajoutEnCours = false; S.ajout.confirm = null; rendre();
-    window.__gum = 0; if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = () => { window.__gum++; return Promise.reject(new Error('NotAllowedError')); }; });
-  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#sc-ouvre')]);
-  ok(await fc.element().getAttribute('capture') === 'environment' && await page.locator('.scan-overlay').count() === 0,
-    'scan : « Code-barres » ouvre directement l appareil photo d iOS (champ capture), sans écran intermédiaire');
-  await fc.setFiles({ name: 'code.png', mimeType: 'image/png', buffer: Buffer.from(await photoCode('4006381333931'), 'base64') });
+  await page.evaluate(() => { S.ajout.resultat = null; S.ajout.ajoutEnCours = false; S.ajout.confirm = null; rendre(); });
+
+  await page.click('#sc-ouvre'); await etat('scan');
+  await page.waitForFunction(() => document.getElementById('scan-video').videoWidth > 0, null, { timeout: 8000 });
+  ok(await page.evaluate(() => window.__gum) === 1 && await page.locator('#racine .scan-overlay').count() === 0 && await page.locator('#scan-hote .scan-overlay').count() === 1
+    && await page.locator('#scan-cadre').isVisible() && /Vise le code-barres/.test(await texte('#scan-haut'))
+    && await page.locator('#scan-photo.sec').count() === 1 && /Prendre en photo/.test(await texte('#scan-photo')),
+    'scan : « Code-barres » ouvre la vidéo en direct avec le cadre de visée, « Prendre en photo » en secours');
+  ok(await page.evaluate(() => { const v = document.getElementById('scan-video'); v.dataset.t = '1'; rendre(); rendre();
+    const w = document.getElementById('scan-video'); return w.dataset.t === '1' && !!w.srcObject && S.ajout.scan.etat === 'scan'; }),
+    'scan : l écran se redessine sans détruire la vidéo (cause de l écran noir)');
+  await page.evaluate(() => { window.__codeVu = '4006381333931'; });
+  await page.waitForFunction(() => S.ajout.scan.lot.length === 1, null, { timeout: 15000 });
+  await page.evaluate(() => { window.__codeVu = ''; });
+  ok(/Ajouté : Biscuits test · 30 g · 135 kcal/.test(await texte('#scan-toast')) && await page.evaluate(() => S.ajout.scan.etat) === 'scan',
+    'scan : code EAN-13 lu en direct dans la vidéo, produit au panier, la caméra continue');
+  await quitteEtRevient();
+  ok(await page.evaluate(() => S.ajout.scan.etat) === 'pause' && await vives() === 0 && /Reprendre le scan/.test(await texte('#scan-relance')) && await page.evaluate(() => S.ajout.scan.lot.length) === 1,
+    'scan : en quittant l appli la caméra s éteint, le panier reste');
+  await page.click('#scan-relance'); await etat('scan');
+  ok(await page.evaluate(() => window.__gum) === 2 && await page.evaluate(() => S.ajout.scan.lot.length) === 1, 'scan : « Reprendre le scan » relance la caméra');
+  await page.click('#scan-fermer'); await page.click('#modale-hote [data-mod="oui"]');
+  ok(await page.locator('.scan-overlay').count() === 0 && await vives() === 0, 'scan : fermer éteint la caméra');
+
+  await page.evaluate(() => { window.__gumDelai = 800; });
+  await page.click('#sc-ouvre');
+  ok(/Démarrage de la caméra/.test(await texte('#scan-haut')), 'scan : « Démarrage de la caméra… » pendant la demande d accès');
+  await page.click('#scan-fermer'); await page.waitForTimeout(1200);
+  ok(await page.locator('.scan-overlay').count() === 0 && await vives() === 0, 'scan : fermé pendant la demande d accès, la caméra arrivée ensuite est éteinte');
+  await page.evaluate(() => { window.__gumDelai = 0; });
+  await page.click('#sc-ouvre'); await etat('scan');
+  await page.waitForFunction(() => document.getElementById('scan-video').videoWidth > 0, null, { timeout: 8000 });
+  ok(true, 'scan : rouvert juste après, la vidéo démarre (plus besoin de relancer l appli)');
+  await page.click('#scan-fermer');
+
+  await page.evaluate(() => { window.__gumRefus = true; });
+  await page.click('#sc-ouvre'); await etat('ko');
+  ok(/refusé/.test(await texte('#scan-err')) && /Relancer la caméra/.test(await texte('#scan-relance')) && await page.locator('#scan-photo.sec').count() === 0,
+    'scan : accès refusé, message clair, « Relancer la caméra » et « Prendre en photo » mis en avant');
+  const fc = await photographie('#scan-photo', '4006381333931');
+  ok(await fc.element().getAttribute('capture') === 'environment', 'scan : « Prendre en photo » ouvre l appareil photo d iOS (aucune autorisation)');
   await page.waitForFunction(() => S.ajout.scan.lot.length === 1, null, { timeout: 20000 });
-  ok(/Ajouté : Biscuits test · 30 g · 135 kcal/.test(await texte('#scan-toast')) && await page.locator('.sc-photo .scan-apercu img').count() === 1 && /Produit suivant/.test(await texte('#scan-photo')),
+  ok(/Ajouté : Biscuits test · 30 g · 135 kcal/.test(await texte('#scan-toast')) && await page.locator('#scan-apercu img').count() === 1
+    && !(await page.locator('#scan-video').isVisible()) && /Produit suivant/.test(await texte('#scan-photo')),
     'scan : code EAN-13 lu sur la photo, produit au panier, photo en fond, bouton « Produit suivant »');
   await photographie('#scan-photo', null); await lu();
   ok(await page.evaluate(() => S.ajout.scan.lot.length) === 1 && /illisible/.test(await texte('#scan-toast')) && await page.locator('.scan-overlay').count() === 1,
     'scan : photo sans code lisible, message « reprends la photo », le panier est gardé');
-  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange'));
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); });
-  ok(await page.evaluate(() => S.ajout.scan.ouvert && S.ajout.scan.lot.length === 1),
-    'scan : passer par une autre appli (ou l appareil photo) ne ferme pas le scan ni le panier');
-  ok(await page.evaluate(() => window.__gum) === 0, 'scan : aucune demande d accès à la caméra (getUserMedia jamais appelé)');
+  await quitteEtRevient();
+  ok(await page.evaluate(() => S.ajout.scan.ouvert && S.ajout.scan.lot.length === 1), 'scan : passer par une autre appli en mode photo ne ferme pas le scan ni le panier');
   await page.click('#scan-fermer'); await page.click('#modale-hote [data-mod="oui"]');
-  ok(await page.locator('.scan-overlay').count() === 0 && await page.evaluate(() => !S.ajout.scan.ouvert && !S.ajout.scan.apercu), 'scan : « Annuler » puis « Abandonner » ferme et libère la photo');
+  ok(await page.locator('.scan-overlay').count() === 0 && await page.evaluate(() => !S.ajout.scan.ouvert && !S.ajout.scan.apercu && !S.ajout.scan.via), 'scan : « Annuler » puis « Abandonner » ferme et libère la photo');
+  await page.evaluate(() => { window.__gumRefus = false; });
 }
 
 console.log('Scan de plusieurs produits d\'affilée');

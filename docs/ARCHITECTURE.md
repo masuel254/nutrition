@@ -952,3 +952,13 @@ Voir la section « État » en tête de ce document et `docs/TESTS.md`.
 - Publier l'appli et réimporter le workflow ensemble : sinon l'aperçu des Réglages et la vraie cible divergent (appli et Telegram iso rompus).
 - Test n8n `t_plancher.js` : MB 1 900, besoins 2 280, écart −1 000 → cible 1 425 ; profil MB 2 093 : −1 000 appliqué en entier (1 721), −1 500 refusé (sèche bornée à −1 000).
 - Tests e2e : Réglages › Objectif (écart −600 : cible 1 680 sans plafonnement ; écart −1 000 : cible 1 425, plancher à 25 %).
+
+## 70. Code-barres : retour de la vidéo en direct, photo en secours (13/11, appli v117)
+
+- Samuel préfère le scan en continu (cadre et ligne de visée) à la photo de la v113, quitte à revoir la demande d'accès d'iOS (une fois par lancement environ, bug WebKit 215884).
+- « Code-barres » (`#sc-ouvre` → `ouvrirScan` → `demarrerVideo`) : `getUserMedia` appelé dans le toucher, puis `BrowserMultiFormatReader.decodeFromStream(flux, video, cb)` (ZXing 0.2.1). Cadre, ligne, panier inchangés.
+- Écran noir de la v112 corrigé à la source : l'écran du scan vit dans `#scan-hote`, hors de `#racine`, construit une fois par `rendreScan()` puis seulement mis à jour (`rendre()` appelle `rendreScan()` et ne détruit plus la vidéo). Chaque démarrage porte un numéro (`scanGen`, `arreterVideo()`) : un flux arrivé après fermeture ou relance est éteint, plus de `scanControls` fantôme qui bloquait tout redémarrage.
+- Garde-fou : image absente 3 s après le démarrage → relance de la lecture, puis 3 s plus tard message « La caméra reste noire » avec « Relancer la caméra » et la photo.
+- Secours photo (`#scan-photo`, discret pendant la vidéo, mis en avant si la caméra est refusée ou indisponible) : coupe la vidéo, ouvre l'appareil photo d'iOS, lecture de la photo comme en v113 (`SC.via='photo'`).
+- Quitter l'appli pendant le scan vidéo : caméra éteinte, panier gardé, bouton « Reprendre le scan ». En mode photo, rien n'est fermé.
+- Tests e2e « Scan code-barres (vidéo en direct, photo en secours) » : caméra simulée (flux d'un canvas affichant un EAN-13), lecture en direct, `rendre()` sans détruire la vidéo, sortie et reprise, fermeture pendant la demande d'accès puis réouverture, refus puis photo.

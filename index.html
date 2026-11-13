@@ -273,10 +273,13 @@ input::placeholder,textarea::placeholder{color:var(--soft);font-weight:300}
 .scan-toast{position:absolute;left:16px;right:16px;top:calc(56px + env(safe-area-inset-top));z-index:3;background:#188040;color:#fff;border-radius:10px;padding:8px 12px;font-size:13.5px;font-weight:600;text-align:center}
 .scan-toast.ko{background:#8a4a14}
 .scan-err.sc{bottom:250px}
-.sc-photo .scan-apercu{position:absolute;left:0;right:0;top:calc(52px + env(safe-area-inset-top));bottom:250px;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.sc-photo .scan-apercu img{max-width:100%;max-height:100%;object-fit:contain;opacity:.6}
+.scan-apercu{position:absolute;left:0;right:0;top:calc(52px + env(safe-area-inset-top));bottom:250px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.scan-apercu img{max-width:100%;max-height:100%;object-fit:contain;opacity:.6}
 .scan-panier .scan-photo{display:block;width:100%;margin-top:12px;padding:13px;border-radius:8px;font-size:15px;font-weight:600;background:#188040;color:#fff;border:1px solid #188040}
 .scan-panier .scan-photo:disabled{opacity:.5}
+.scan-panier .scan-photo.sec{background:transparent;border-color:rgba(255,255,255,.35);font-weight:500;padding:10px}
+.scan-relance{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:3;padding:14px 22px;border-radius:10px;font-size:16px;font-weight:600;background:#fff;color:#111;border:none}
+.scan-relance[hidden],.scan-apercu[hidden],.scan-cadre[hidden]{display:none}
 .scan-panier{position:absolute;left:0;right:0;bottom:0;z-index:3;background:rgba(14,20,22,.94);border-top:1px solid rgba(255,255,255,.2);border-radius:16px 16px 0 0;padding:12px 16px calc(20px + env(safe-area-inset-bottom));color:#fff}
 .scan-panier .tete{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px;color:#b9c4c1}
 .scan-panier .tete b{color:#fff;font-size:16px}
@@ -1081,8 +1084,8 @@ button.ns-btn.on{outline:2px solid var(--ink);outline-offset:2px}
 <script>
 "use strict";
 let dernierAppel=0;
-const APP_NUM=116; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
-const APP_VERSION='10/11/2026 07h45';
+const APP_NUM=117; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
+const APP_VERSION='13/11/2026 23h25';
 const VERSION_KEY='suivi.version.installee';
 const S={cle:'suivi.config',cache:'suivi.dernier',chat:'suivi.chat',repas:'suivi.repas',foods:'suivi.foods',pending:'suivi.pending',
   cfg:null,data:null,vue:'jour',reglages:false,insp:null,inspCal:null,crb:{onglet:'poids',per:30},
@@ -1406,13 +1409,88 @@ function chargerZXing(){
   });
   return zxingPromise;
 }
-// Scan par photo : le bouton ouvre l'appareil photo d'iOS (champ fichier « capture »), l'appli lit le code-barres sur
-// la photo avec ZXing. Pas de getUserMedia, donc aucune demande d'autorisation : dans l'appli installée, iOS la
-// reposait à chaque lancement, et le flux vidéo pouvait rester noir.
+// Scan code-barres. Par défaut en vidéo (ZXing lit en continu, cadre et ligne de visée) ; secours « Prendre en
+// photo » (appareil photo d'iOS, champ fichier « capture », aucune autorisation). L'écran du scan vit dans
+// #scan-hote, hors de #racine : rendre() ne détruit jamais la vidéo (cause de l'écran noir en v112). Chaque
+// démarrage a son numéro (scanGen) : un démarrage dépassé (scan fermé, relancé, appli quittée) éteint sa caméra.
+// iOS redemande l'accès à la caméra dans l'appli installée (au moins à chaque lancement) : rien à y faire.
+let scanGen=0,scanFlux=null,scanControls=null,scanGarde=0;
 let scanPhotoT=0;        // heure d'ouverture de l'appareil photo d'iOS (ne pas recharger l'appli ni fermer le scan pendant)
 let scanLecture=false;
 function vibrer(ms){try{if(navigator.vibrate)navigator.vibrate(ms||60);}catch(e){}}
 function scanPhotoActif(){return scanPhotoT&&Date.now()-scanPhotoT<180000;}
+function couperFlux(){
+  clearTimeout(scanGarde);
+  try{if(scanControls&&scanControls.stop)scanControls.stop();}catch(e){}
+  scanControls=null;
+  if(scanFlux){try{scanFlux.getTracks().forEach(t=>{try{t.stop();}catch(_){}});}catch(e){}scanFlux=null;}
+  const v=document.getElementById('scan-video');
+  if(v){try{v.pause();}catch(e){}try{v.srcObject=null;}catch(e){}}
+}
+function arreterVideo(){scanGen++;couperFlux();}
+// Bouton « Code-barres » : la caméra est demandée dans le toucher même (iOS l'exige pour bien démarrer).
+function ouvrirScan(){
+  const SC=S.ajout.scan;
+  if(!SC.ouvert){SC.ouvert=true;SC.lot=[];SC.vus={};}
+  demarrerVideo();
+}
+function demarrerVideo(){
+  const SC=S.ajout.scan;
+  arreterVideo();
+  const gen=scanGen;
+  SC.via='video';SC.message='';
+  if(SC.apercu){try{URL.revokeObjectURL(SC.apercu);}catch(e){}SC.apercu=null;}
+  if(!navigator.mediaDevices||typeof navigator.mediaDevices.getUserMedia!=='function'){
+    SC.etat='ko';SC.message='Caméra indisponible ici. Prends le code-barres en photo.';rendreScan();return;
+  }
+  SC.etat='demarrage';rendreScan();
+  let pFlux;
+  try{pFlux=navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});}
+  catch(e){pFlux=Promise.reject(e);}
+  const pZX=chargerZXing();
+  const echec=m=>{if(gen!==scanGen)return;arreterVideo();SC.etat='ko';SC.message=m;rendreScan();};
+  (async()=>{
+    let flux;
+    try{flux=await pFlux;}
+    catch(e){
+      return echec(/permission|denied|NotAllowed/i.test(String(e&&e.name)+String(e&&e.message))
+        ?'Accès à la caméra refusé. Prends le code-barres en photo, ou relance et touche « Autoriser ».'
+        :'Caméra indisponible. Prends le code-barres en photo.');
+    }
+    // scan fermé ou relancé pendant la demande : on éteint ce flux-là
+    if(gen!==scanGen||!SC.ouvert){try{flux.getTracks().forEach(t=>t.stop());}catch(e){}return;}
+    scanFlux=flux;
+    let ZX;
+    try{ZX=await pZX;}catch(e){return echec(e.message+' Tu peux prendre le code-barres en photo.');}
+    if(gen!==scanGen)return;
+    const v=document.getElementById('scan-video');
+    if(!v)return echec('Caméra indisponible. Prends le code-barres en photo.');
+    const hints=new Map(),F=ZX.BarcodeFormat,H=ZX.DecodeHintType;
+    if(F&&H)hints.set(H.POSSIBLE_FORMATS,[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128]);
+    let c;
+    try{
+      c=await new ZX.BrowserMultiFormatReader(hints).decodeFromStream(flux,v,r=>{
+        if(!r||gen!==scanGen)return;
+        const code=r.getText?r.getText():String(r.text||r);
+        if(code)onCodeScanne(code);
+      });
+    }catch(e){return echec('La caméra ne démarre pas. Prends le code-barres en photo.');}
+    if(gen!==scanGen){try{c.stop();}catch(e){}return;}
+    scanControls=c;
+    SC.etat='scan';rendreScan();
+    // garde-fou écran noir : l'image doit arriver ; sinon on relance la lecture, puis on propose la photo
+    scanGarde=setTimeout(()=>{
+      if(gen!==scanGen)return;
+      const v1=document.getElementById('scan-video');
+      if(!v1||v1.videoWidth)return;
+      try{const p=v1.play();if(p&&p.catch)p.catch(()=>{});}catch(e){}
+      scanGarde=setTimeout(()=>{
+        const v2=document.getElementById('scan-video');
+        if(gen===scanGen&&v2&&!v2.videoWidth)echec('La caméra reste noire. Relance-la, ou prends le code-barres en photo.');
+      },3000);
+    },3000);
+  })();
+}
 function prendrePhotoScan(){
   let f=document.getElementById('sc-fichier');
   if(!f){
@@ -1423,6 +1501,9 @@ function prendrePhotoScan(){
     document.body.appendChild(f);   // hors de #racine : jamais détruit par rendre()
   }
   f.value='';scanPhotoT=Date.now();f.click();
+  // la caméra vidéo doit être libérée pour l'appareil photo d'iOS
+  const SC=S.ajout.scan;
+  if(SC.ouvert&&SC.via!=='photo'){arreterVideo();SC.via='photo';SC.etat='pret';SC.message='';rendreScan();}
   chargerZXing().catch(()=>{});     // la bibliothèque se charge pendant la prise de vue
 }
 function chargerImageScan(url){
@@ -1456,15 +1537,16 @@ async function lirePhotoScan(file){
   scanLecture=true;
   const SC=S.ajout.scan;
   if(!SC.ouvert){SC.ouvert=true;SC.lot=[];SC.vus={};}
-  SC.etat='lecture';SC.message='';
+  arreterVideo();
+  SC.via='photo';SC.etat='lecture';SC.message='';
   if(SC.apercu){try{URL.revokeObjectURL(SC.apercu);}catch(e){}}
   SC.apercu=URL.createObjectURL(file);
-  rendre();
+  rendreScan();
   let code=null,err='';
   try{code=await lireCodeImage(file);}catch(e){err=e.message||'Lecture impossible.';}
   scanLecture=false;
   if(!SC.ouvert)return;
-  SC.etat='pret';rendre();
+  SC.etat='pret';rendreScan();
   if(err){majPanierScan(err);return;}
   if(!code){majPanierScan('Code-barres illisible. Reprends la photo plus près, net, le code en entier.');return;}
   hautScan('Code '+code+' · recherche du produit…');
@@ -1472,12 +1554,58 @@ async function lirePhotoScan(file){
   if(SC.ouvert)hautScan(texteHautScan());
 }
 function texteHautScan(){
+  const SC=S.ajout.scan,n=(SC.lot||[]).length;
+  if(SC.via==='photo')return SC.etat==='lecture'?'Lecture du code-barres…':(n?'Photographie le produit suivant ou termine':'Photographie le code-barres du produit');
+  if(SC.etat==='demarrage')return 'Démarrage de la caméra…';
+  if(SC.etat==='pause')return 'Caméra en pause';
+  if(SC.etat==='ko')return 'Code-barres';
+  return 'Vise le code-barres, produit après produit';
+}
+function libPhotoScan(){
+  const SC=S.ajout.scan,n=(SC.lot||[]).length;
+  if(SC.via!=='photo')return '📷 Prendre en photo';
+  return SC.etat==='lecture'?'Lecture…':'📷 '+(n?'Produit suivant':'Reprendre la photo');
+}
+// Écran du scan, hors de #racine. Construit une fois par ouverture, puis seulement mis à jour.
+function rendreScan(){
   const SC=S.ajout.scan;
-  return SC.etat==='lecture'?'Lecture du code-barres…':((SC.lot||[]).length?'Photographie le produit suivant ou termine':'Photographie le code-barres du produit');
+  let h=document.getElementById('scan-hote');
+  if(!SC.ouvert){if(h&&h.firstChild)h.innerHTML='';return;}
+  if(!h){h=document.createElement('div');h.id='scan-hote';document.body.appendChild(h);}
+  if(!document.getElementById('scan-video')){
+    h.innerHTML='<div class="scan-overlay"><video id="scan-video" class="scan-video" playsinline muted autoplay></video>'+
+      '<div class="scan-apercu" id="scan-apercu"></div>'+
+      '<div class="scan-cadre" id="scan-cadre"><div class="box"></div></div>'+
+      '<button class="scan-relance" id="scan-relance" hidden></button>'+
+      '<div class="scan-haut" id="scan-haut"></div><div class="scan-err sc" id="scan-err" hidden></div>'+
+      '<div class="scan-toast" id="scan-toast" hidden></div>'+
+      '<div class="scan-panier"><div id="scan-lot"></div><button class="scan-photo" id="scan-photo"></button>'+
+      '<div class="btns"><button id="scan-fermer"></button><button class="stop" id="scan-fin"></button></div></div></div>';
+    document.getElementById('scan-photo').addEventListener('click',prendrePhotoScan);
+    document.getElementById('scan-relance').addEventListener('click',demarrerVideo);
+    document.getElementById('scan-fermer').addEventListener('click',fermerScan);
+    document.getElementById('scan-fin').addEventListener('click',terminerScan);
+  }
+  const photo=SC.via==='photo',e=SC.etat,g=id=>document.getElementById(id);
+  g('scan-video').style.display=photo?'none':'';
+  g('scan-cadre').hidden=photo||!(e==='scan'||e==='demarrage');
+  const rl=g('scan-relance'),peut=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+  rl.hidden=photo||!peut||!(e==='ko'||e==='pause');
+  rl.textContent=e==='pause'?'Reprendre le scan':'Relancer la caméra';
+  const ap=g('scan-apercu');ap.hidden=!photo;
+  const src=photo&&SC.apercu?SC.apercu:'';
+  if(ap.getAttribute('data-src')!==src){ap.setAttribute('data-src',src);ap.innerHTML=src?'<img src="'+src+'" alt="">':'';}
+  hautScan(texteHautScan());
+  const er=g('scan-err');er.hidden=!(e==='ko'&&SC.message);er.textContent=SC.message||'';
+  const ph=g('scan-photo');ph.disabled=e==='lecture';ph.textContent=libPhotoScan();
+  ph.classList.toggle('sec',!photo&&e!=='ko');
+  majPanierScan();
 }
 function arreterScan(){
+  arreterVideo();
   const SC=S.ajout.scan;
   if(SC&&SC.apercu){try{URL.revokeObjectURL(SC.apercu);}catch(e){}SC.apercu=null;}
+  if(SC)SC.via=null;
   scanLecture=false;scanPhotoT=0;
 }
 async function fermerScan(){
@@ -1500,7 +1628,7 @@ function lotScanHtml(){
 function majPanierScan(msg,ok){
   const n=(S.ajout.scan.lot||[]).length,lot=document.getElementById('scan-lot'),fin=document.getElementById('scan-fin'),t=document.getElementById('scan-toast'),nul=document.getElementById('scan-fermer');
   if(nul)nul.textContent=n?'Annuler':'Fermer';
-  const ph=document.getElementById('scan-photo');if(ph&&!ph.disabled)ph.textContent='📷 '+(n?'Produit suivant':'Reprendre la photo');
+  const ph=document.getElementById('scan-photo');if(ph&&!ph.disabled)ph.textContent=libPhotoScan();
   if(lot){lot.innerHTML=lotScanHtml();const p=lot.querySelector('.puces');if(p)p.scrollLeft=p.scrollWidth;}
   if(fin){fin.disabled=!n;fin.textContent=n?'Terminer · '+n+' produit'+(n>1?'s':''):'Terminer';}
   if(t&&msg){t.textContent=msg;t.className='scan-toast'+(ok?'':' ko');t.hidden=false;clearTimeout(toastScanT);toastScanT=setTimeout(()=>{t.hidden=true;},3000);}
@@ -2183,18 +2311,7 @@ function sectionScan(A){
      '<button class="secondaire" id="sc-ouvre">Scanner un code-barres</button></section>';
   return h;
 }
-function overlayScan(){
-  const SC=S.ajout.scan;
-  if(!SC.ouvert)return '';
-  const n=(SC.lot||[]).length,lect=SC.etat==='lecture';
-  let h='<div class="scan-overlay sc-photo"><div class="scan-apercu">'+(SC.apercu?'<img src="'+SC.apercu+'" alt="">':'')+'</div>'+
-    '<div class="scan-haut" id="scan-haut">'+texteHautScan()+'</div>';
-  if(SC.etat==='ko')h+='<div class="scan-err sc">'+esc(SC.message)+'</div>';
-  h+='<div class="scan-toast" id="scan-toast" hidden></div><div class="scan-panier"><div id="scan-lot">'+lotScanHtml()+'</div>'+
-    '<button class="scan-photo" id="scan-photo"'+(lect?' disabled':'')+'>📷 '+(lect?'Lecture…':(n?'Produit suivant':'Reprendre la photo'))+'</button>'+
-    '<div class="btns"><button id="scan-fermer">'+(n?'Annuler':'Fermer')+'</button><button class="stop" id="scan-fin"'+(n?'':' disabled')+'>'+(n?'Terminer · '+n+' produit'+(n>1?'s':''):'Terminer')+'</button></div></div></div>';
-  return h;
-}
+// l'écran du scan n'est plus dans #racine : voir rendreScan()
 /* ---------- Raccourcis de l'écran Ajouter : refaire un repas, composer avec ses aliments ----------
    Les repas viennent du journal (colonne aliments), le catalogue est calculé par le
    workflow : une unité par aliment ("1 tranche", ou la portion mangée "150 g").
@@ -5979,7 +6096,8 @@ function rendre(){
   }
   h+='</main></div>'+barreCompo(d)+barreReglages()+'<nav>';
   VUES.forEach(v=>{h+='<button data-vue="'+v[0]+'" class="'+(!S.reglages&&S.vue===v[0]?'on':'')+'" aria-label="'+v[1]+'">'+v[2]+v[1]+'</button>';});
-  r.innerHTML=h+'</nav>'+overlayScan();
+  r.innerHTML=h+'</nav>';
+  rendreScan();
   const nd=$('#defile');if(nd&&y)nd.scrollTop=y;
   document.querySelectorAll('.rep-ligne').forEach(l=>{const n=(l.querySelector('.rep-nom')||{}).textContent;if(n&&S.jour.repOuv[n]){l.classList.add('ouvert');l.setAttribute('aria-expanded','true');}});
   const nq=$('#c-q');
@@ -6276,11 +6394,8 @@ function brancher(){
   on('#a-retire','click',()=>{S.ajout.photo=null;S.ajout.apercu=null;S.ajout.taille=0;rendre();});
 
   // --- scanner code-barres ---
-  // l'appareil photo d'iOS s'ouvre directement (même toucher : sinon iOS bloque l'ouverture)
-  on('#sc-ouvre','click',prendrePhotoScan);
-  on('#scan-photo','click',prendrePhotoScan);
-  on('#scan-fermer','click',fermerScan);
-  on('#scan-fin','click',terminerScan);
+  // la caméra est demandée dans le toucher même ; boutons du scan : branchés par rendreScan (hors #racine)
+  on('#sc-ouvre','click',ouvrirScan);
 
   on('#a-nouveau','click',()=>{
     const A=S.ajout;
@@ -7025,6 +7140,9 @@ document.addEventListener('visibilitychange',()=>{
   if(!document.hidden)controlerMaj(600000);
   if(document.hidden){
     if(S.cam.ouvert){if(S.cam.capture)camArreterFlux();else fermerCamera();}
+    // scan vidéo : on éteint la caméra en quittant l'appli, le panier reste ; « Reprendre le scan » au retour
+    const SC=S.ajout.scan;
+    if(SC.ouvert&&SC.via!=='photo'&&SC.etat==='scan'){arreterVideo();SC.etat='pause';rendreScan();}
     return;
   }
   if(!S.cfg||!S.data||S.reglages)return;
