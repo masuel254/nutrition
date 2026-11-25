@@ -962,3 +962,10 @@ Voir la section « État » en tête de ce document et `docs/TESTS.md`.
 - Secours photo (`#scan-photo`, discret pendant la vidéo, mis en avant si la caméra est refusée ou indisponible) : coupe la vidéo, ouvre l'appareil photo d'iOS, lecture de la photo comme en v113 (`SC.via='photo'`).
 - Quitter l'appli pendant le scan vidéo : caméra éteinte, panier gardé, bouton « Reprendre le scan ». En mode photo, rien n'est fermé.
 - Tests e2e « Scan code-barres (vidéo en direct, photo en secours) » : caméra simulée (flux d'un canvas affichant un EAN-13), lecture en direct, `rendre()` sans détruire la vidéo, sortie et reprise, fermeture pendant la demande d'accès puis réouverture, refus puis photo.
+
+## 71. Nouveau jour affiché tout de suite, décalage horaire (25/11, appli v118)
+
+- Constat : au réveil, l'appli affichait les données gardées de la veille (repas, 3 127 kcal) sous « AUJ. » pendant les secondes de l'action `data`.
+- `basculerJourLocal(d)` : si `aujourdhui.date` est antérieure au jour du téléphone, les totaux d'hier passent dans `d.jours` (s'ils n'y sont pas, avec la cible) et `aujourdhui` repart de zéro (`date` du jour, sommes à 0, `parRepas` vide). Appelée au démarrage sur le cache, au retour dans l'appli et au passage de minuit, avant `rafraichir()`. `reference.date` n'est pas modifiée : `jourChange()` force toujours le rechargement, et les chiffres du serveur remplacent tout.
+- Décalage horaire (séjour au Cap-Vert) : le serveur calcule « aujourd'hui » à l'heure de Paris et peut être en avance d'un jour. `jourChange()` et le bandeau « Ce relevé date du » ne réagissent plus qu'à des données plus anciennes (`<` au lieu de `!==`) : plus de bandeau trompeur ni de rechargement chaque minute.
+- Tests e2e « Nouveau jour (réveil le matin, décalage horaire) » : serveur lent (2,5 s), zéro immédiat sans les repas d'hier, hier dans la semaine, chiffres du serveur ensuite, serveur en avance sans bandeau ni appels en boucle.

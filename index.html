@@ -1084,8 +1084,8 @@ button.ns-btn.on{outline:2px solid var(--ink);outline-offset:2px}
 <script>
 "use strict";
 let dernierAppel=0;
-const APP_NUM=117; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
-const APP_VERSION='13/11/2026 23h25';
+const APP_NUM=118; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
+const APP_VERSION='25/11/2026 07h54';
 const VERSION_KEY='suivi.version.installee';
 const S={cle:'suivi.config',cache:'suivi.dernier',chat:'suivi.chat',repas:'suivi.repas',foods:'suivi.foods',pending:'suivi.pending',
   cfg:null,data:null,vue:'jour',reglages:false,insp:null,inspCal:null,crb:{onglet:'poids',per:30},
@@ -1343,6 +1343,22 @@ function repasProvisoire(p){
   else a.repas=(Number(a.repas)||0)+1;
   const ligne=Object.assign({},p);delete ligne.action;delete ligne.evaluation;
   d.journal.unshift(ligne);app(ligne,1);
+}
+// Nouveau jour sur le téléphone avant la réponse du serveur (réveil, minuit) : les totaux gardés d'hier passent
+// dans l'historique des jours et aujourd'hui repart de zéro. Affichage immédiat, remplacé par les chiffres du
+// serveur dès qu'ils arrivent. reference.date n'est pas touchée : jourChange() force toujours le rechargement.
+function basculerJourLocal(d){
+  const a=d&&d.aujourdhui,ajd=auj();
+  if(!a||!a.date||a.date>=ajd)return d;
+  const js=Array.isArray(d.jours)?d.jours:(d.jours=[]);
+  if(!js.some(j=>j&&j.date===a.date)){
+    js.push(Object.assign({},a,{cible:(d.cibles||{}).kcal}));
+    js.sort((x,y)=>String(x.date).localeCompare(String(y.date)));
+  }
+  const z={date:ajd,parRepas:{}};
+  Object.keys(a).forEach(k=>{if(typeof a[k]==='number')z[k]=0;});
+  d.aujourdhui=z;
+  return d;
 }
 // refus du serveur : on reprend ses chiffres (le provisoire disparaît)
 function annulerProvisoire(){rafraichir().then(()=>{if(S.vue)rendreSiLibre();}).catch(()=>{});}
@@ -5944,7 +5960,8 @@ async function ouvrirCamera(type,dateForcee){
 function bandeau(d){
   const r=d.reference;
   const m=r.tdee?'<span class="badge sous">'+esc(r.mode)+(r.ecart!==null?' '+sgn(r.ecart):'')+'</span>':'';
-  const perime=(d.reference&&d.reference.date&&d.reference.date!==auj());
+  // données plus anciennes que le jour du téléphone ; plus récentes = décalage horaire avec le serveur (Paris) : rien
+  const perime=!!(d.reference&&d.reference.date&&d.reference.date<auj());
   const perimeT='<div class="perime">Ce relevé date du '+(perime?jjmm(d.reference.date):'')+' : il se met à jour dès que l’appli joint le serveur.</div>';
   const btns='<div class="btns"><button class="roue" id="b-reglages">'+(S.reglages?'Fermer':ico('reglages','x')+'Réglages')+'</button></div>';
   // hors de l'écran Jour : une seule ligne (titre de l'écran), les chiffres restent sur Jour
@@ -7119,7 +7136,7 @@ async function demarrer(){
     }
   }
   const vieux=lireCache();
-  if(vieux){S.data=vieux;rendre();}
+  if(vieux){S.data=basculerJourLocal(vieux);rendre();}
   try{await rafraichir();rendreSiLibre();}
   catch(e){
     if(S.data)return;
@@ -7131,7 +7148,7 @@ async function demarrer(){
 }
 
 function jourChange(){
-  return !!(S.data&&S.data.reference&&S.data.reference.date&&S.data.reference.date!==auj());
+  return !!(S.data&&S.data.reference&&S.data.reference.date&&S.data.reference.date<auj());
 }
 document.addEventListener('visibilitychange',()=>{
   // appareil photo d'iOS ouvert pour un code-barres : la page peut passer « cachée », on ne touche à rien
@@ -7149,15 +7166,16 @@ document.addEventListener('visibilitychange',()=>{
   rejouerPending();
   traiterAttente();
   favEnvoyer();
-  // on force le rafraichissement si on a changé de jour, sinon un par minute au plus
-  if(!jourChange()&&Date.now()-dernierAppel<60000)return;
+  // on force le rafraichissement si on a changé de jour (aujourd'hui repart de zéro en attendant), sinon un par minute au plus
+  if(jourChange()){basculerJourLocal(S.data);rendreSiLibre();}
+  else if(Date.now()-dernierAppel<60000)return;
   rafraichir().then(rendreSiLibre).catch(()=>{});
 });
 // controle du passage de minuit tant que l'app reste ouverte
 setInterval(()=>{
   if(!document.hidden)controlerMaj(1800000);
   if(document.hidden||!S.cfg||!S.data)return;
-  if(jourChange())rafraichir().then(rendreSiLibre).catch(()=>{});
+  if(jourChange()){basculerJourLocal(S.data);rendreSiLibre();rafraichir().then(rendreSiLibre).catch(()=>{});}
   // relance la file d'attente si elle contient encore des repas (ex. apres un 429)
   if((S.file||[]).length)rejouerPending();
   traiterAttente();

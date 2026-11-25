@@ -67,7 +67,7 @@ const PRODUITS = {
 };
 const COMPTES = [{ uid: 'u1', prenom: 'Test', statut: 'actif', role: 'administrateur', telegram: true, ia: true, niveau: 'oui', claude: { a: 5, c: 2, h: 6, s: 1 } },
   { uid: 'u2', prenom: 'Hugo', statut: 'actif', role: 'utilisateur', telegram: false, ia: false, niveau: 'non', claude: { a: 0, c: 0, h: 0, s: 0 } }];
-let enrDelai = 0, enrRefus = '', enr503 = false; // enregistrer : réponse lente, refus, panne serveur
+let enrDelai = 0, enrRefus = '', enr503 = false, dataDelai = 0; // dataDelai : action data lente (réveil le matin) // enregistrer : réponse lente, refus, panne serveur
 const appels = []; let reponseVide = 1, ia503 = true, secoursTest = false, menuKO = false, ancienFav = false, iaRep = null;
 await page.route('https://app.test/**', r => {
   const img = new URL(r.request().url()).pathname.match(/^\/(img\/(?:imc\/[fh]-\d+|ico\/[a-z]+)\.webp)$/); // vraies images du dépôt
@@ -109,6 +109,7 @@ await page.route('https://api.test/**', async r => {
   if (q.action === 'admin') { if (q.op === 'ia') { const u = COMPTES.find(x => x.uid === q.uid); if (u) { u.niveau = q.niveau; u.ia = q.niveau !== 'non'; } }
     return json({ ok: true, comptes: COMPTES, invitations: [], cree: q.op === 'inviter' ? { code: 'ZR4T-8HNW', type: 'inscription', prenom: q.prenom, expire: jour(7) } : undefined }); }
   if (q.action === 'params') { if (q.reperes) DATA.reference.reperes = q.reperes; return json({ ok: true, objectif: q.objectif, cible: 3000, activite: 'Sedentaire', mode: 'Prise de masse' }); }
+  if (q.action === 'data' && dataDelai) await new Promise(f => setTimeout(f, dataDelai));
   return json(DATA);
 });
 await page.addInitScript(() => localStorage.setItem('suivi.config', JSON.stringify({ api: 'https://api.test/x', token: 't' })));
@@ -1369,6 +1370,32 @@ console.log('Enregistrement immédiat (envoi en arrière-plan)');
   ok(/non enregistré : Feuille indisponible/.test(await texte('.histo')) && await page.evaluate(() => S.ajout.histo.length >= 1), 'refus après être passé à un autre repas : il revient en brouillon');
   enrDelai = 0; enrRefus = '';
   await page.evaluate(() => { S.ajout.histo = []; S.ajout.msgHisto = ''; ecrireRepasCache(); fermerModale(); rendre(); });
+}
+
+console.log('Nouveau jour (réveil le matin, décalage horaire)');
+{ const visible = () => page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
+  const hier = await page.evaluate(() => { const x = new Date(); x.setDate(x.getDate() - 1); return isoLocal(x); });
+  await page.evaluate(() => { fermerModale(); S.reglages = false; S.jour.date = null; S.vue = 'jour'; rendre(); });
+  // les données gardées sont celles d'hier soir (3 127 kcal), le serveur met 2,5 s à répondre
+  await page.evaluate(h => { const d = JSON.parse(JSON.stringify(S.data)); d.reference.date = h; d.aujourdhui = Object.assign({}, d.aujourdhui, { date: h, kcal: 3127, prot: 175, repas: 4, parRepas: { soir: { kcal: 2141 } } });
+    d.jours = (d.jours || []).filter(j => j.date !== h); S.data = d; }, hier);
+  dataDelai = 2500;
+  await visible(); await page.waitForTimeout(150);
+  const t = (await texte('.vue.on')).replace(/\s/g, '');
+  ok(await page.evaluate(() => S.data.aujourdhui.date === auj() && S.data.aujourdhui.kcal === 0 && S.data.aujourdhui.repas === 0) && t.includes('0kcalmangées') && !t.includes('3127'),
+    'réveil : aujourd hui repart tout de suite de zéro, sans afficher les repas d hier');
+  ok(await page.evaluate(h => (S.data.jours.find(j => j.date === h) || {}).kcal === 3127, hier) && /Ce relevé date du/.test(await texte('.vue.on, header, body')),
+    'réveil : la journée d hier passe dans l historique de la semaine, bandeau « se met à jour »');
+  await page.waitForTimeout(3000);
+  ok(await page.evaluate(() => S.data.aujourdhui.kcal === 900 && S.data.reference.date === auj()), 'réveil : les chiffres du serveur remplacent l affichage provisoire');
+  dataDelai = 0;
+  // décalage horaire : le serveur (heure de Paris) est déjà au lendemain
+  const demain = await page.evaluate(() => { const x = new Date(); x.setDate(x.getDate() + 1); return isoLocal(x); });
+  const n0 = appels.filter(a => a.action === 'data').length;
+  await page.evaluate(dm => { S.data.reference.date = dm; S.data.aujourdhui.date = dm; rendre(); }, demain);
+  ok(!(/Ce relevé date du/.test(await texte('body'))) && await page.evaluate(() => !jourChange()), 'décalage horaire (serveur en avance) : pas de bandeau « relevé daté », pas de rechargement forcé');
+  await page.evaluate(() => { S.data.reference.date = auj(); S.data.aujourdhui.date = auj(); rendre(); });
+  ok(appels.filter(a => a.action === 'data').length === n0, 'décalage horaire : aucun appel en boucle au serveur');
 }
 
 console.log('Affichage');
