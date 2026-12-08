@@ -985,3 +985,11 @@ Voir la section « État » en tête de ce document et `docs/TESTS.md`.
 - Note des repas (Progrès › Qualité) : mention « L'IA note tes repas composés à la main : encore N repas » tant que la file n'est pas vide (`noteEnAttenteHtml`). Les analyses comptent dans les statistiques d'usage de l'IA (feuille Analyses), comme toute analyse.
 - Aucun changement côté n8n ni Sheets. En test automatisé (`navigator.webdriver`), la notation ne tourne que si le test l'active (`window.__noteTest`).
 - Tests e2e « Note de l IA pour les repas composés (et rattrapage des anciens) ».
+
+## 74. Note IA des repas composés : correctif (08/12, appli v121)
+
+- Constat en v120 : aucune note après passage en v120. Cause probable : le rattrapage demandait tout l'historique en un seul appel `journal` avant de noter quoi que ce soit ; un délai dépassé mettait la notation en pause 10 min, sans rien afficher.
+- `enfilerLignes(S.data.journal)` à chaque passage : les repas déjà chargés (dont ceux du jour) sont notés tout de suite. Rattrapage semaine par semaine (`rattraperSemaine`, curseur `suivi.anoter.semaine`, fin `suivi.anoter.fini`), en remontant depuis la semaine de `journal_depuis` jusqu'au premier jour suivi, une semaine quand la file est vide.
+- État visible (`suivi.anoter.etat`, `noteEtat`) : en haut du Journal et dans « Note de tes repas », « encore N repas » et, en cas d'échec, l'heure et le motif (lecture de l'historique, IA indisponible, pas de note rendue, enregistrement impossible) avec « Réessayer » (lève la pause). Toute erreur IA met en pause 10 min ; 3 échecs sur un repas → abandonné.
+- Repas tout juste saisi absent des données (pas encore rechargées) : attendu, jamais pris pour un supprimé.
+- Tests e2e : historique illisible mais repas du jour noté, échec affiché avec « Réessayer », une semaine par appel, nouveau repas enregistré puis noté.
