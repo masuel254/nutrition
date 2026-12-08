@@ -993,3 +993,9 @@ Voir la section « État » en tête de ce document et `docs/TESTS.md`.
 - État visible (`suivi.anoter.etat`, `noteEtat`) : en haut du Journal et dans « Note de tes repas », « encore N repas » et, en cas d'échec, l'heure et le motif (lecture de l'historique, IA indisponible, pas de note rendue, enregistrement impossible) avec « Réessayer » (lève la pause). Toute erreur IA met en pause 10 min ; 3 échecs sur un repas → abandonné.
 - Repas tout juste saisi absent des données (pas encore rechargées) : attendu, jamais pris pour un supprimé.
 - Tests e2e : historique illisible mais repas du jour noté, échec affiché avec « Réessayer », une semaine par appel, nouveau repas enregistré puis noté.
+
+## 75. Note IA : demande alignée sur une analyse normale, une panne n'abandonne plus un repas (08/12, appli v122)
+
+- Constat sur le téléphone (v121) : 16 repas en file, action `repas` sans réponse du workflow (« Le serveur n'a pas répondu correctement », corps vide : le workflow s'arrête avant `Respond`). Cause côté n8n à identifier (exécution en erreur).
+- Cause trouvée : une analyse normale tapée fonctionne (Flash-Lite, note A) ; la demande de note ajoutait au texte les valeurs calculées (« Quantités pesées et valeurs déjà calculées : 257 kcal… »), l'IA ne répondait plus au format attendu et le workflow s'arrêtait. `texteANoter` envoie désormais exactement ce qu'une analyse tapée enverrait : les aliments et leurs quantités. IA gratuites seulement (le plafond Claude n'est pas entamé par le rattrapage).
+- Une panne de l'IA ou du serveur ne compte plus comme un échec du repas : simple pause de 10 min, le repas reste en file. Seule une réponse sans note (`echec(..., true)`) compte, abandon au 3e.

@@ -1084,8 +1084,8 @@ button.ns-btn.on{outline:2px solid var(--ink);outline-offset:2px}
 <script>
 "use strict";
 let dernierAppel=0;
-const APP_NUM=121; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
-const APP_VERSION='08/12/2026 08h29';
+const APP_NUM=122; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
+const APP_VERSION='08/12/2026 08h54';
 const VERSION_KEY='suivi.version.installee';
 const S={cle:'suivi.config',cache:'suivi.dernier',chat:'suivi.chat',repas:'suivi.repas',foods:'suivi.foods',pending:'suivi.pending',
   cfg:null,data:null,vue:'jour',reglages:false,insp:null,inspCal:null,crb:{onglet:'poids',per:30},
@@ -1397,11 +1397,10 @@ async function rattraperSemaine(){
   localStorage.setItem(NOTE_SEM,lun);
   return true;
 }
+// Même texte qu'une analyse normale tapée par l'utilisateur : les aliments et leurs quantités, rien d'autre.
+// (v120-v121 ajoutaient les valeurs calculées : l'IA ne répondait plus au format attendu, le workflow s'arrêtait.)
 function texteANoter(l){
-  const R=k=>Math.round(Number(l[k])||0);
-  return (l.repas||'Repas')+' : '+l.aliments.map(a=>a.nom+(a.quantite?' ('+a.quantite+')':'')).join(', ')+
-    '. Quantités pesées et valeurs déjà calculées : '+R('kcal')+' kcal, protéines '+R('prot')+' g, lipides '+R('lip')+' g, glucides '+R('gluc')+
-    ' g, fibres '+R('fibres')+' g, sucres ajoutés '+R('sucres_ajoutes')+' g, saturés '+R('satures')+' g, sodium '+R('sodium')+' mg.';
+  return l.aliments.map(a=>String(a.nom||'').trim()+(a.quantite?' ('+String(a.quantite).trim()+')':'')).filter(Boolean).join(', ');
 }
 function noteEnAttenteHtml(){
   const n=lireANoter().length,fini=!!localStorage.getItem(NOTE_FINI),e=lireNoteEtat();
@@ -1420,7 +1419,8 @@ async function noterRepas(){
   if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
   noteEnCours=true;let change=false;
   const retirer=id=>ecrireANoter(lireANoter().filter(x=>x.l.id!==id));
-  const echec=(id,m)=>{const g=lireANoter(),x=g.find(y=>y.l.id===id);if(x){x.t=(x.t||0)+1;ecrireANoter(x.t>=3?g.filter(y=>y!==x):g);}
+  // compte=true : refus propre à ce repas (3 au plus, puis abandon) ; panne du serveur ou de l'IA : simple pause
+  const echec=(id,m,compte)=>{if(compte){const g=lireANoter(),x=g.find(y=>y.l.id===id);if(x){x.t=(x.t||0)+1;ecrireANoter(x.t>=3?g.filter(y=>y!==x):g);}}
     noteEtat(m);notePause=Date.now()+600000;};
   const vue=()=>{if(S.vue==='courbes'||S.vue==='journal')rendreSiLibre();};
   try{
@@ -1449,10 +1449,10 @@ async function noterRepas(){
       const ordre=PIA_PRE.gratuits.filter(k=>iaOk(k));
       let r;
       try{r=await appel({action:'repas',repas:creneauDe(l.repas)||'midi',description:texteANoter(l),photo:'',mime:'image/jpeg',ia_ordre:ordre.length?ordre:undefined});}
-      catch(e){echec(it.l.id,'IA indisponible ('+(e.message||'réseau')+'), nouvel essai dans 10 min');break;}
+      catch(e){echec(it.l.id,'IA indisponible ('+(e.message||'réseau')+'), nouvel essai dans 10 min');break;}   // panne : jamais compté comme un refus
       const ev=r&&r.evaluation&&typeof r.evaluation==='object'?r.evaluation:null;
       const L=String((ev&&ev.lettre)||(r&&r.ligne&&r.ligne.nutriscore)||(r&&r.nutriscore)||'').trim().toLowerCase();
-      if(!/^[abcde]$/.test(L)){echec(it.l.id,'l’IA n’a pas donné de note, nouvel essai dans 10 min');break;}
+      if(!/^[abcde]$/.test(L)){echec(it.l.id,'l’IA n’a pas donné de note, nouvel essai dans 10 min',true);break;}
       // le repas a pu être modifié pendant l'analyse : on ne note que la version envoyée
       const apres=(S.data.journal||[]).find(x=>x&&x.id===l.id);
       if(apres&&apres!==l&&(Number(apres.kcal)!==Number(l.kcal)||String(apres.detail||'')!==String(l.detail||'')))continue;
