@@ -1087,8 +1087,8 @@ button.ns-btn.on{outline:2px solid var(--ink);outline-offset:2px}
 <script>
 "use strict";
 let dernierAppel=0;
-const APP_NUM=125; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
-const APP_VERSION='08/12/2026 11h49';
+const APP_NUM=126; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
+const APP_VERSION='08/12/2026 12h15';
 const VERSION_KEY='suivi.version.installee';
 const S={cle:'suivi.config',cache:'suivi.dernier',chat:'suivi.chat',repas:'suivi.repas',foods:'suivi.foods',pending:'suivi.pending',
   cfg:null,data:null,vue:'jour',reglages:false,insp:null,inspCal:null,crb:{onglet:'poids',per:30},
@@ -1364,57 +1364,41 @@ function basculerJourLocal(d){
   return d;
 }
 /* ---------- Note de l'IA pour les repas composés (Composer, Refaire, préférés : pas d'analyse IA) ----------
-   Un repas « manuel » sans note est envoyé à l'IA (gratuites seulement) avec ses aliments, quantités et valeurs :
-   on ne garde que sa note A à E et son avis, la ligne est réenregistrée sous le même identifiant (aliments,
-   quantités, calories inchangés). Rattrapage : tout le journal est lu une fois et les anciens repas composés sans
-   note sont mis en file. File en localStorage, un repas toutes les 20 s, appli ouverte ; reprise à l'ouverture
-   suivante ; IA indisponible : pause de 10 min. */
+   Un repas « manuel » sans note, à son enregistrement, est mis en file : l'IA (gratuites seulement) reçoit ses aliments
+   et quantités comme une analyse tapée ; on ne garde que sa note A à E et son avis, la ligne est réenregistrée sous le
+   même identifiant (aliments, quantités, calories inchangés). Un repas toutes les 20 s, appli ouverte ; échec : fin
+   de file et pause de 10 min, abandon après 5 tentatives. Le rattrapage des anciens repas (v120-v125) est fait et
+   retiré (v126). */
 const NOTE_ABAN='suivi.anoter.abandon';   // identifiants abandonnés après 5 échecs : jamais remis en file
 function lireAbandons(){try{const v=JSON.parse(localStorage.getItem(NOTE_ABAN));return Array.isArray(v)?v:[];}catch(e){return [];}}
-const NOTE_CLE='suivi.anoter',NOTE_FINI='suivi.anoter.fini',NOTE_SEM='suivi.anoter.semaine',NOTE_ETAT='suivi.anoter.etat',NOTE_PAS=20000;   // 20 s entre deux notations et entre deux semaines lues (quota de lectures Google Sheets)
+const NOTE_CLE='suivi.anoter',NOTE_ETAT='suivi.anoter.etat',NOTE_PAS=20000;   // 20 s entre deux notations (quota de lectures Google Sheets)
 let noteEnCours=false,notePause=0;
 function lireANoter(){try{const v=JSON.parse(localStorage.getItem(NOTE_CLE));return Array.isArray(v)?v.filter(x=>x&&x.l&&x.l.id):[];}catch(e){return [];}}
 function ecrireANoter(f){try{localStorage.setItem(NOTE_CLE,JSON.stringify(f));}catch(e){}}
-function sansNoteIA(l){return !!(l&&l.id&&l.ia==='manuel'&&!/^[abcde]$/i.test(String(l.nutriscore||'').trim())&&Array.isArray(l.aliments)&&l.aliments.length);}
+// repas composé à la main sans lettre, ou repas scanné sans avis de l'IA (sa lettre éventuelle est le Nutri-Score du produit)
+function sansNoteIA(l){
+  if(!(l&&l.id&&Array.isArray(l.aliments)&&l.aliments.length))return false;
+  if(l.ia==='manuel')return !/^[abcde]$/i.test(String(l.nutriscore||'').trim());
+  if(l.ia==='code-barres')return !(l.evaluation&&typeof l.evaluation==='object'&&l.evaluation.lettre);
+  return false;
+}
 function aNoter(l){
   if(!sansNoteIA(l))return;
   const f=lireANoter().filter(x=>x.l.id!==l.id);
   f.unshift({l:JSON.parse(JSON.stringify(l)),t:0,q:Date.now()});ecrireANoter(f);
 }
-// repas composés sans note parmi des lignes du journal : en file (sans doublon), les plus récents d'abord
-function enfilerLignes(ls){
-  const f=lireANoter(),deja=new Set(f.map(x=>x.l.id).concat(lireAbandons()));let n=0;
-  (ls||[]).forEach(l=>{if(sansNoteIA(l)&&!deja.has(l.id)){f.push({l:JSON.parse(JSON.stringify(l)),t:0});deja.add(l.id);n++;}});
-  if(n){f.sort((x,y)=>String(y.l.date).localeCompare(String(x.l.date)));ecrireANoter(f);}
-}
 function noteEtat(m){try{if(m)localStorage.setItem(NOTE_ETAT,JSON.stringify({t:Date.now(),m:m}));else localStorage.removeItem(NOTE_ETAT);}catch(e){}}
 function lireNoteEtat(){try{return JSON.parse(localStorage.getItem(NOTE_ETAT))||null;}catch(e){return null;}}
-// Rattrapage : une semaine de plus vers le passé à chaque appel (les semaines déjà chargées sont dans S.data.journal),
-// jusqu'au premier jour suivi. Renvoie false quand il n'y a plus rien à lire.
-async function rattraperSemaine(){
-  if(localStorage.getItem(NOTE_FINI))return false;
-  const d=S.data,js=(d.jours||[]).map(j=>j&&j.date).filter(Boolean).sort(),premier=js[0]||auj();
-  const prec=localStorage.getItem(NOTE_SEM)||plusJours(lundiJn(d.journal_depuis||auj()),7);
-  const lun=plusJours(prec,-7);
-  if(plusJours(lun,6)<premier){localStorage.setItem(NOTE_FINI,auj());return false;}
-  const r=await appel({action:'journal',debut:lun,fin:plusJours(lun,6)});
-  enfilerLignes(r&&r.journal);
-  localStorage.setItem(NOTE_SEM,lun);
-  return true;
-}
 // Même texte qu'une analyse normale tapée par l'utilisateur : les aliments et leurs quantités, rien d'autre.
 // (v120-v121 ajoutaient les valeurs calculées : l'IA ne répondait plus au format attendu, le workflow s'arrêtait.)
 function texteANoter(l){
   return l.aliments.map(a=>String(a.nom||'').trim()+(a.quantite?' ('+String(a.quantite).trim()+')':'')).filter(Boolean).join(', ');
 }
 function noteEnAttenteHtml(){
-  const n=lireANoter().length,fini=!!localStorage.getItem(NOTE_FINI),e=lireNoteEtat();
-  if(!n&&fini&&!e)return '';
-  let t=n?'L’IA note tes repas composés à la main : encore '+n+' repas'+(fini?'':', et l’historique n’est pas fini de lire')
-         :(fini?'':'L’IA cherche tes anciens repas composés à la main sans note');
-  if(!t&&!e)return '';
-  let h='<p class="micro nr-att">'+(t?t+'. En tâche de fond, appli ouverte.':'');
-  if(e&&e.m)h+=(t?' ':'')+'<span class="alerte">Dernier essai à '+new Date(e.t).toTimeString().slice(0,5).replace(':','h')+' : '+esc(e.m)+'</span> '+
+  const n=lireANoter().length,e=lireNoteEtat();
+  if(!n&&!e)return '';
+  let h='<p class="micro nr-att">'+(n?'L’IA note tes repas composés à la main : encore '+n+' repas. En tâche de fond, appli ouverte.':'');
+  if(e&&e.m)h+=(n?' ':'')+'<span class="alerte">Dernier essai à '+new Date(e.t).toTimeString().slice(0,5).replace(':','h')+' : '+esc(e.m)+'</span> '+
     '<button onclick="notePause=0;noteEtat(\'\');noterRepas();this.textContent=\'…\'" style="display:inline;width:auto;margin:0 0 0 4px;padding:0;background:none;border:none;color:inherit;font:inherit;text-decoration:underline">Réessayer</button>';
   return h+'</p>';
 }
@@ -1433,24 +1417,13 @@ async function noterRepas(){
     noteEtat(m);notePause=Date.now()+600000;};
   const vue=()=>{if(S.vue==='courbes'||S.vue==='journal')rendreSiLibre();};
   try{
-    enfilerLignes(S.data.journal);vue();
     const enFile=id=>(S.file||[]).some(x=>x&&x.payload&&x.payload.id===id);
     for(let garde=0;garde<1000;garde++){
       if(document.hidden||Date.now()<notePause||!S.data)break;
       // repas tout juste saisi, pas encore dans les données rechargées : attendu (pas pris pour un supprimé)
       const attend=x=>!(S.data.journal||[]).some(y=>y&&y.id===x.l.id)&&S.data.journal_depuis&&x.l.date>=S.data.journal_depuis&&dernierAppel<=(x.q||0);
       const f=lireANoter().filter(x=>!enFile(x.l.id)&&!attend(x));
-      if(!f.length){
-        let encore=false;
-        try{encore=await rattraperSemaine();}
-        catch(e){noteEtat('lecture de l’historique impossible ('+(e.message||'réseau')+')');notePause=Date.now()+600000;break;}
-        vue();
-        if(!encore)break;
-        // pause aussi entre deux semaines lues : sans elle, les lectures s'enchaînaient et dépassaient le quota
-        // de lectures Google Sheets (« too many requests » sur Read Users API)
-        await new Promise(ok=>setTimeout(ok,window.__notePas||NOTE_PAS));
-        continue;
-      }
+      if(!f.length)break;
       const it=f[0];
       const cur=(S.data.journal||[]).find(x=>x&&x.id===it.l.id);   // version à jour si elle est chargée
       // période chargée mais repas absent : il a été supprimé, on ne le recrée pas
@@ -1458,9 +1431,7 @@ async function noterRepas(){
       if(!cur&&S.data.journal_depuis&&it.l.date>=S.data.journal_depuis){retirer(it.l.id);continue;}
       const l=cur||it.l;
       if(!sansNoteIA(l)){retirer(it.l.id);continue;}
-      // rattrapage (repas anciens) : Claude Haiku d'abord pour aller vite et sûrement (~0,01 € le repas, plafond Claude
-      // du jour respecté par le serveur), gratuites en secours ; nouveau repas (q : mis en file à la saisie) : gratuites
-      const ordre=(it.q?PIA_PRE.gratuits:PIA_PRE.claude).filter(k=>iaOk(k));
+      const ordre=PIA_PRE.gratuits.filter(k=>iaOk(k));
       let r;
       try{r=await appel({action:'repas',repas:creneauDe(l.repas)||'midi',description:texteANoter(l),photo:'',mime:'image/jpeg',ia_ordre:ordre.length?ordre:undefined});}
       catch(e){echec(it.l.id,'IA indisponible ('+(e.message||'réseau')+'), nouvel essai dans 10 min');break;}
@@ -1472,7 +1443,7 @@ async function noterRepas(){
       if(apres&&apres!==l&&(Number(apres.kcal)!==Number(l.kcal)||String(apres.detail||'')!==String(l.detail||'')))continue;
       const res=resultatDepuis(alimentsLigne(l),creneauDe(l.repas)||'midi','');
       res.ligne.repas=l.repas||res.ligne.repas;res.ligne.nutriscore=L;
-      const payload=Object.assign({action:'enregistrer',date:l.date},res.ligne,{id:l.id,aliments:alimentsAEnvoyer(res),evaluation:ev,ia:'manuel'});
+      const payload=Object.assign({action:'enregistrer',date:l.date},res.ligne,{id:l.id,aliments:alimentsAEnvoyer(res),evaluation:ev,ia:l.ia});
       try{await appel(payload);}
       catch(e){echec(it.l.id,'enregistrement de la note impossible ('+(e.message||'réseau')+')');break;}
       (S.data.journal||[]).forEach(x=>{if(x&&x.id===l.id){x.nutriscore=L;x.evaluation=ev;}});
@@ -2940,7 +2911,8 @@ function historiqueRepas(A){
 }
 // Colonne nutriscore partagée : Nutri-Score officiel pour un scan, note de l'IA pour un repas analysé.
 // Les plus vieilles lignes n'ont ni ia ni evaluation : c'étaient des scans (la note IA est venue après).
-function estScan(r){return r.ia==='code-barres'||(!r.ia&&!r.evaluation);}
+// scan sans avis de l'IA (Nutri-Score produit seulement) : hors « Note des repas » ; noté par l'IA (v126) : compté
+function estScan(r){return (r.ia==='code-barres'&&!r.evaluation)||(!r.ia&&!r.evaluation);}
 // Note de tes repas : lettres A à E données par l'IA aux repas enregistrés, sur les 4 dernières semaines.
 const NR_PTS={a:5,b:4,c:3,d:2,e:1};
 // Lettre médiane : celle où l'on atteint la moitié des repas en partant de A (30 % A + 25 % B => B).

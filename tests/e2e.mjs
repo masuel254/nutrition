@@ -67,8 +67,7 @@ const PRODUITS = {
 };
 const COMPTES = [{ uid: 'u1', prenom: 'Test', statut: 'actif', role: 'administrateur', telegram: true, ia: true, niveau: 'oui', claude: { a: 5, c: 2, h: 6, s: 1 } },
   { uid: 'u2', prenom: 'Hugo', statut: 'actif', role: 'utilisateur', telegram: false, ia: false, niveau: 'non', claude: { a: 0, c: 0, h: 0, s: 0 } }];
-let enrDelai = 0, enrRefus = '', enr503 = false, dataDelai = 0, noteKO = false, journalKO = false; // dataDelai : action data lente (réveil le matin) // enregistrer : réponse lente, refus, panne serveur
-const plusJoursT = (iso, n) => { const x = new Date(iso + 'T12:00:00'); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+let enrDelai = 0, enrRefus = '', enr503 = false, dataDelai = 0, noteKO = false; // dataDelai : action data lente (réveil le matin) // enregistrer : réponse lente, refus, panne serveur
 const appels = []; let reponseVide = 1, ia503 = true, secoursTest = false, menuKO = false, ancienFav = false, iaRep = null;
 await page.route('https://app.test/**', r => {
   const img = new URL(r.request().url()).pathname.match(/^\/(img\/(?:imc\/[fh]-\d+|ico\/[a-z]+)\.webp)$/); // vraies images du dépôt
@@ -80,7 +79,6 @@ await page.route(/cdn\.jsdelivr\.net\/.*zxing/, r => r.fulfill({ status: 200, co
 await page.route('https://api.test/**', async r => {
   const q = JSON.parse(r.request().postData() || '{}'); q.t = Date.now(); appels.push(q);
   const json = (o, s = 200) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(o) });
-  if (q.action === 'journal' && journalKO) return json({ ok: false }, 503);
   if (q.action === 'journal') return json({ ok: true, journal: LIGNES.filter(l => l.date >= q.debut && l.date <= q.fin) });
   if (q.action === 'enregistrer') { if (enrDelai) await new Promise(f => setTimeout(f, enrDelai));
     if (enr503) return json({ ok: false }, 503); if (enrRefus) return json({ ok: false, erreur: enrRefus });
@@ -1406,52 +1404,21 @@ ok(await page.evaluate(() => { const J = [];
     return seg[0] === '' && seg[2] === 'C' && /C\s*7 %/.test(leg.textContent) && /A\s*3 %/.test(leg.textContent) && leg.querySelectorAll('.nutri').length === 5; }),
   'Note des repas : C à 7 % avec sa lettre dans la barre, A à 3 % sans lettre mais dans la légende des 5 notes');
 
-console.log('Note de l IA pour les repas composés (et rattrapage des anciens)');
+console.log('Note de l IA pour les nouveaux repas composés');
 { const enrs = () => appels.filter(a => a.action === 'enregistrer');
   const notes = () => appels.filter(a => a.action === 'repas' && /^Oeufs durs \(2 pièces\)/.test(a.description || ''));
-  // deux anciens repas composés à la main sans note (dont un hors de la période chargée), un déjà noté, un supprimé ensuite
-  const vieux = { id: 'man1', ia: 'manuel', date: jour(-45), repas: 'Matin', detail: 'Oeufs durs (2 pièces), Krisprolls (26 g)', nutriscore: '', kcal: 257, prot: 17, lip: 13, gluc: 19, fibres: 2, sucres: 1, sodium: 300, satures: 4, sucres_ajoutes: 1,
+  const vieux = { id: 'man1', ia: 'manuel', date: jour(-2), repas: 'Matin', detail: 'Oeufs durs (2 pièces), Krisprolls (26 g)', nutriscore: '', kcal: 257, prot: 17, lip: 13, gluc: 19, fibres: 2, sucres: 1, sodium: 300, satures: 4, sucres_ajoutes: 1,
     aliments: [{ nom: 'Oeufs durs', quantite: '2 pièces', kcal: 155, prot: 13, lip: 11, gluc: 1, fibres: 0, sucres: 1, sodium: 140, satures: 3, sucres_ajoutes: 0 },
       { nom: 'Krisprolls', quantite: '26 g', kcal: 102, prot: 4, lip: 2, gluc: 18, fibres: 2, sucres: 0, sodium: 160, satures: 1, sucres_ajoutes: 1 }] };
-  const recent = Object.assign({}, vieux, { id: 'man2', date: jour(-2) }), note = Object.assign({}, vieux, { id: 'man3', date: jour(-3), nutriscore: 'a' }),
-    sansId = Object.assign({}, vieux, { id: '', date: jour(-4) });
-  LIGNES.push(vieux, recent, note, sansId);
-  await page.evaluate(r => { S.data.journal.unshift(r); ['suivi.anoter', 'suivi.anoter.fini', 'suivi.anoter.semaine', 'suivi.anoter.etat'].forEach(k => localStorage.removeItem(k)); }, recent);
-  // l'historique ne se lit pas : le repas déjà chargé est noté quand même, l'échec est affiché avec « Réessayer »
-  journalKO = true;
-  let e0 = enrs().length, n0 = notes().length;
+  await page.evaluate(r => { S.data.journal.unshift(r); ['suivi.anoter', 'suivi.anoter.etat', 'suivi.anoter.abandon'].forEach(k => localStorage.removeItem(k)); }, vieux);
   ok(await page.evaluate(() => NOTE_PAS) === 20000, 'note IA : 20 s entre deux notations');
   await page.evaluate(() => { window.__noteTest = true; window.__notePas = 300; notePause = 0; });
+  const j0 = appels.filter(a => a.action === 'journal').length, n0 = notes().length;
   await page.evaluate(() => noterRepas());
-  ok(enrs().length === e0 + 1 && enrs().slice(-1)[0].id === 'man2' && enrs().slice(-1)[0].nutriscore === 'b',
-    'note IA : le repas déjà chargé est noté tout de suite, sans attendre la lecture de l historique');
-  await page.click('nav button[data-vue="journal"]');
-  ok(/lecture de l’historique impossible/.test(await texte('.vue.on .nr-att')) && /Réessayer/.test(await texte('.vue.on .nr-att')),
-    'note IA : un échec s affiche en haut du Journal avec son motif et « Réessayer »');
-  journalKO = false;
-  await page.evaluate(() => { const j = S.data.journal.find(l => l.id === 'man2'); j.nutriscore = ''; });   // on rejoue tout le scénario
-  await page.evaluate(() => localStorage.removeItem('suivi.anoter.etat'));
-  e0 = enrs().length; n0 = notes().length;
-  await page.evaluate(() => { notePause = 0; });
-  await page.evaluate(() => noterRepas());
-  const nouveaux = enrs().slice(e0);
-  ok(notes().length - n0 === 2 && nouveaux.length === 2 && nouveaux.every(p => p.nutriscore === 'b' && p.evaluation && p.evaluation.lettre === 'B' && p.ia === 'manuel'),
-    'rattrapage : les 2 anciens repas composés sans note sont notés par l IA (pas celui déjà noté, ni l ancien sans identifiant)');
-  const p1 = nouveaux.find(p => p.id === 'man1');
-  ok(p1 && p1.kcal === 257 && p1.aliments.length === 2 && p1.aliments[0].nom === 'Oeufs durs' && p1.date === jour(-45) && /Oeufs durs/.test(p1.detail),
-    'rattrapage : même identifiant et même date, aliments, quantités et calories inchangés (seules la note et l avis changent)');
-  ok(notes().slice(-1)[0].description === 'Oeufs durs (2 pièces), Krisprolls (26 g)' && notes().slice(-1)[0].photo === '' && notes().slice(-1)[0].ia_ordre[0] === 'haiku' && !notes().slice(-1)[0].ia_ordre.includes('sonnet'),
-    'rattrapage : demande identique à une analyse tapée (aliments et quantités seulement), Claude Haiku d abord, jamais Sonnet');
-  ok(await page.evaluate(() => (S.data.journal.find(l => l.id === 'man2') || {}).nutriscore === 'b' && lireANoter().length === 0 && !!localStorage.getItem(NOTE_FINI)),
-    'rattrapage : historique lu semaine par semaine jusqu au premier jour, note visible tout de suite, file vide');
-  const sems = appels.filter(a => a.action === 'journal' && a.debut && a.fin && plusJoursT(a.debut, 6) === a.fin);
-  ok(sems.length >= 6, 'rattrapage : une semaine par appel (pas tout l historique d un coup)');
-  ok(sems.slice(1).every((a, i) => a.t - sems[i].t >= 250), 'rattrapage : une pause entre deux semaines lues (quota Google Sheets)');
-  await page.evaluate(() => noterRepas());
-  ok(enrs().length === e0 + 2, 'rattrapage : rien n est renoté au passage suivant');
+  ok(notes().length === n0 && appels.filter(a => a.action === 'journal').length === j0 && await page.evaluate(() => lireANoter().length === 0),
+    'plus de rattrapage : un ancien repas composé sans note n est pas noté, l historique n est pas relu');
 
-  // nouveau repas composé (Refaire d'un repas sans note) : noté en tâche de fond après l'enregistrement
-  await page.evaluate(() => { NOTE_PAS; });
+  // nouveau repas composé : enregistré, puis noté en tâche de fond par les IA gratuites
   await page.evaluate(r => { const A = S.ajout; A.resultat = resultatDepuis(alimentsLigne(r), 'matin', ''); A.resultat.ia = 'manuel'; A.confirm = null; A.enregistre = null; S.vue = 'ajout'; rendre(); }, vieux);
   await page.evaluate(() => { notePause = Date.now() + 1e9; });   // pas de passage automatique pendant ce test
   await page.click('#e-auj'); await page.waitForTimeout(800);
@@ -1463,35 +1430,46 @@ console.log('Note de l IA pour les repas composés (et rattrapage des anciens)')
   const notesNv = enrs().filter(p => p.id === idNouveau);
   const dernier = notesNv.slice(-1)[0] || {};
   ok(notesNv.length === 2 && notesNv[0].nutriscore === '' && enrs().indexOf(notesNv[0]) < enrs().indexOf(dernier), 'nouveau repas composé : enregistré d abord, puis noté en tâche de fond');
-  ok(dernier.id === idNouveau && dernier.nutriscore === 'b' && dernier.kcal === 257, 'nouveau repas composé : noté B par l IA, réenregistré sous le même identifiant');
-  ok(notes().slice(-1)[0].ia_ordre.every(k => ['flash', 'lite', 'groq', 'gemma'].includes(k)), 'nouveau repas composé : IA gratuites seulement (Haiku réservé au rattrapage)');
-  await page.click('nav button[data-vue="courbes"]');
-  if (await page.locator('[data-cong="qualite"]').count()) await page.click('[data-cong="qualite"]');
-  ok(!(/L’IA note tes repas composés/.test(await texte('.vue.on'))), 'Note des repas : plus de mention d attente une fois tout noté');
+  ok(dernier.id === idNouveau && dernier.nutriscore === 'b' && dernier.evaluation && dernier.evaluation.lettre === 'B' && dernier.ia === 'manuel' && dernier.kcal === 257 && dernier.aliments.length === 2,
+    'nouveau repas composé : noté B, même identifiant, aliments, quantités et calories inchangés');
+  const q = notes().slice(-1)[0];
+  ok(q.description === 'Oeufs durs (2 pièces), Krisprolls (26 g)' && q.photo === '' && q.ia_ordre.every(k => ['flash', 'lite', 'groq', 'gemma'].includes(k)),
+    'nouveau repas composé : demande identique à une analyse tapée, IA gratuites seulement');
+  ok(await page.evaluate(id => (S.data.journal.find(l => l.id === id) || {}).nutriscore === 'b', idNouveau) && await page.evaluate(() => noteEnAttenteHtml()) === '',
+    'note visible tout de suite dans l appli, plus aucune mention une fois la file vide');
 
-  // IA indisponible : pause, rien d'enregistré, la file reste
+  // repas scanné : noté aussi, garde son origine « code-barres », compté dans la Note des repas
+  const scan = Object.assign({}, vieux, { id: 'man6', date: jour(0), ia: 'code-barres', nutriscore: '', evaluation: null });
+  await page.evaluate(x => { S.data.journal.unshift(x); aNoter(x); notePause = 0; dernierAppel = 0; }, scan);
+  await page.evaluate(() => noterRepas());
+  const ps = enrs().filter(p => p.id === 'man6').slice(-1)[0] || {};
+  ok(ps.nutriscore === 'b' && ps.ia === 'code-barres' && ps.evaluation && ps.evaluation.lettre === 'B', 'repas scanné sans note : noté par l IA, reste marqué code-barres');
+  ok(await page.evaluate(() => { const r = S.data.journal.find(l => l.id === 'man6'); return !estScan(r) && /sur 1 repas/.test(blocNotesRepas({ jours: [{ date: auj(), repas: 1 }], journal: [r] }, 7).replace(/<[^>]+>/g, ' ')); }),
+    'repas scanné noté : compté dans « Note de tes repas »');
+  ok(await page.evaluate(() => estScan({ ia: 'code-barres', nutriscore: 'a' }) && sansNoteIA({ id: 'x', ia: 'code-barres', nutriscore: 'a', aliments: [{ nom: 'Yaourt' }] })),
+    'repas scanné avec seulement le Nutri-Score du produit : hors statistiques tant que l IA ne l a pas noté, et mis à noter');
+  await page.evaluate(() => { S.data.journal = S.data.journal.filter(l => l.id !== 'man6'); });
+
+  // IA indisponible : pause, rien d'enregistré, la file reste ; l'échec s'affiche avec « Réessayer »
   noteKO = true;
-  await page.evaluate(r => { aNoter(Object.assign({}, r, { id: 'man9', date: auj() })); S.data.journal.unshift(Object.assign({}, r, { id: 'man9', date: auj() })); notePause = 0; }, vieux);
+  await page.evaluate(r => { const x = Object.assign({}, r, { id: 'man9', date: auj() }); S.data.journal.unshift(x); aNoter(x); notePause = 0; }, vieux);
   const e1 = enrs().length; await page.evaluate(() => noterRepas());
   ok(enrs().length === e1 && await page.evaluate(() => lireANoter().length === 1 && notePause > Date.now()), 'IA indisponible : rien n est enregistré, le repas reste en file, nouvel essai plus tard');
+  await page.click('nav button[data-vue="journal"]');
+  ok(/encore 1 repas/.test(await texte('.vue.on .nr-att')) && /IA indisponible/.test(await texte('.vue.on .nr-att')) && /Réessayer/.test(await texte('.vue.on .nr-att')),
+    'note IA : « encore 1 repas » et l échec avec son motif et « Réessayer » en haut du Journal');
   // un repas en échec passe en fin de file : le suivant est tenté au passage d'après
-  await page.evaluate(r => { const x = Object.assign({}, r, { id: 'man8', date: auj() }); S.data.journal.unshift(x); const f = lireANoter(); f.push({ l: x, t: 0 }); ecrireANoter(f); notePause = 0; }, vieux);
+  await page.evaluate(r => { const x = Object.assign({}, r, { id: 'man8', date: auj() }); S.data.journal.unshift(x); const f = lireANoter(); f.push({ l: x, t: 0, q: 1 }); ecrireANoter(f); notePause = 0; }, vieux);
   const avant = notes().length; await page.evaluate(() => noterRepas());
   ok(await page.evaluate(() => lireANoter().map(x => x.l.id).join(',')) === 'man8,man9' && notes().length === avant + 1, 'échec sur un repas : il passe en fin de file, le suivant est tenté ensuite');
   for (let k = 0; k < 10; k++) await page.evaluate(() => { notePause = 0; return noterRepas(); });
-  ok(await page.evaluate(() => lireANoter().length === 0 && lireAbandons().includes('man8') && lireAbandons().includes('man9')), 'repas en échec abandonnés après 5 tentatives chacun (la file ne reste pas bloquée)');
-  await page.evaluate(() => { notePause = 0; return noterRepas(); });
-  ok(await page.evaluate(() => lireANoter().length === 0), 'repas abandonné : jamais remis en file, même s il est encore sans note');
-  await page.evaluate(r => { localStorage.setItem('suivi.anoter.abandon', JSON.stringify(['man8'])); aNoter(Object.assign({}, r, { id: 'man9', date: auj() })); }, vieux);
-  if (await page.locator('[data-cong="qualite"]').count()) { await page.evaluate(() => rendre()); }
-  ok(/L’IA note tes repas composés à la main : encore 1 repas/.test(await page.evaluate(() => noteEnAttenteHtml())), 'Note des repas : mention « encore 1 repas » tant que la file n est pas vide');
+  ok(await page.evaluate(() => lireANoter().length === 0), 'repas en échec abandonnés après 5 tentatives chacun (la file ne reste pas bloquée)');
   // supprimé entre-temps : jamais recréé
   noteKO = false;
-  await page.evaluate(() => { S.data.journal = S.data.journal.filter(l => l.id !== 'man9'); notePause = 0; dernierAppel = Date.now() + 1; }); // données rechargées depuis
+  await page.evaluate(r => { const x = Object.assign({}, r, { id: 'man7', date: auj() }); aNoter(x); S.data.journal = S.data.journal.filter(l => l.id !== 'man7'); notePause = 0; dernierAppel = Date.now() + 1; }, vieux);
   const e2 = enrs().length; await page.evaluate(() => noterRepas());
   ok(enrs().length === e2 && await page.evaluate(() => lireANoter().length === 0), 'repas supprimé avant sa note : retiré de la file, jamais recréé');
-  LIGNES.splice(LIGNES.indexOf(vieux), 4);
-  await page.evaluate(() => { window.__noteTest = false; S.data.journal = S.data.journal.filter(l => !/^man/.test(l.id || '')); S.vue = 'jour'; S.ajout.resultat = null; S.ajout.confirm = null; rendre(); });
+  await page.evaluate(() => { window.__noteTest = false; localStorage.removeItem('suivi.anoter.etat'); S.data.journal = S.data.journal.filter(l => !/^man/.test(l.id || '')); S.vue = 'jour'; S.ajout.resultat = null; S.ajout.confirm = null; rendre(); });
 }
 
 console.log('Affichage');

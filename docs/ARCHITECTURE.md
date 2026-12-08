@@ -1014,3 +1014,10 @@ Voir la section « État » en tête de ce document et `docs/TESTS.md`.
 
 - Cause des échecs (exécutions n8n de 11h44, capture de Samuel) : nœud « Read Users API », « The service is receiving too many requests from you », quota de lectures Google Sheets (~60/min). Chaque appel au workflow lit plusieurs feuilles ; le rattrapage enchaînait les lectures de semaines sans pause quand la file était vide.
 - `noterRepas` attend `NOTE_PAS` (20 s) après chaque semaine lue, comme après chaque repas noté. Test e2e : pause entre deux semaines lues (horodatage des appels du webhook simulé).
+
+## 79. Note IA : rattrapage retiré, nouveaux repas composés et scannés seulement (08/12, appli v126)
+
+- Rattrapage terminé chez Samuel ; à sa demande, il est retiré : plus de lecture de l'historique (`rattraperSemaine`), plus de mise en file des repas chargés (`enfilerLignes`), plus de Claude Haiku. Seuls les repas composés à la main enregistrés à partir de maintenant (`aNoter` à l'enregistrement) sont notés, par les IA gratuites, un toutes les 20 s.
+- Mention en haut du Journal et dans « Note de tes repas » seulement si un repas attend sa note ou si le dernier essai a échoué (avec « Réessayer »). Échec : fin de file, pause de 10 min, abandon après 5 tentatives ; supprimé ou refusé : retiré de la file.
+- Repas scannés (`ia` = `code-barres`) : notés aussi par l'IA à l'enregistrement s'ils n'ont pas d'avis (`evaluation`), même quand ils portent le Nutri-Score d'un produit seul ; la ligne garde `ia` = `code-barres`, le Nutri-Score officiel reste dans chaque aliment (`ns`). `estScan` n'écarte plus des statistiques que les scans sans avis de l'IA.
+- Clés localStorage obsolètes laissées sans effet : `suivi.anoter.fini`, `suivi.anoter.semaine`.
