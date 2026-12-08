@@ -1004,3 +1004,8 @@ Voir la section « État » en tête de ce document et `docs/TESTS.md`.
 
 - Barre de répartition (`blocNotesRepas`) : lettre et pourcentage dès 11 % comme avant, lettre seule de 5 à 11 % (le C à 9 % de Samuel était muet), puis une légende `.nr-leg` sous la barre avec chaque note présente et sa part.
 - Notation IA des repas composés : 20 s entre deux repas au lieu de 8 (`NOTE_PAS`), des « Connexion au serveur impossible » apparaissaient en rafale. `window.__notePas` raccourcit l'attente dans les tests.
+
+## 77. Note IA : Haiku pour le rattrapage, file jamais bloquée (08/12, appli v124)
+
+- Rattrapage (repas déjà présents, sans `q`) : ordre `PIA_PRE.claude` (Claude Haiku d'abord, ~0,01 € le repas, plafond Claude du jour appliqué par le serveur, gratuites en secours ; jamais Sonnet), à la demande de Samuel pour finir vite. Nouveaux repas composés (`q`) : `PIA_PRE.gratuits`.
+- Échec sur un repas (panne, réponse vide du workflow, pas de note) : il passe en fin de file, les suivants passent ; abandon après 5 tentatives, identifiant gardé dans `suivi.anoter.abandon` (500 au plus) pour ne jamais être remis en file par `enfilerLignes`.

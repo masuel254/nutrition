@@ -1087,8 +1087,8 @@ button.ns-btn.on{outline:2px solid var(--ink);outline-offset:2px}
 <script>
 "use strict";
 let dernierAppel=0;
-const APP_NUM=123; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
-const APP_VERSION='08/12/2026 09h09';
+const APP_NUM=124; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
+const APP_VERSION='08/12/2026 10h59';
 const VERSION_KEY='suivi.version.installee';
 const S={cle:'suivi.config',cache:'suivi.dernier',chat:'suivi.chat',repas:'suivi.repas',foods:'suivi.foods',pending:'suivi.pending',
   cfg:null,data:null,vue:'jour',reglages:false,insp:null,inspCal:null,crb:{onglet:'poids',per:30},
@@ -1369,6 +1369,8 @@ function basculerJourLocal(d){
    quantités, calories inchangés). Rattrapage : tout le journal est lu une fois et les anciens repas composés sans
    note sont mis en file. File en localStorage, un repas toutes les 20 s, appli ouverte ; reprise à l'ouverture
    suivante ; IA indisponible : pause de 10 min. */
+const NOTE_ABAN='suivi.anoter.abandon';   // identifiants abandonnés après 5 échecs : jamais remis en file
+function lireAbandons(){try{const v=JSON.parse(localStorage.getItem(NOTE_ABAN));return Array.isArray(v)?v:[];}catch(e){return [];}}
 const NOTE_CLE='suivi.anoter',NOTE_FINI='suivi.anoter.fini',NOTE_SEM='suivi.anoter.semaine',NOTE_ETAT='suivi.anoter.etat',NOTE_PAS=20000;   // 20 s entre deux notations (8 s provoquait des refus de connexion)
 let noteEnCours=false,notePause=0;
 function lireANoter(){try{const v=JSON.parse(localStorage.getItem(NOTE_CLE));return Array.isArray(v)?v.filter(x=>x&&x.l&&x.l.id):[];}catch(e){return [];}}
@@ -1381,7 +1383,7 @@ function aNoter(l){
 }
 // repas composés sans note parmi des lignes du journal : en file (sans doublon), les plus récents d'abord
 function enfilerLignes(ls){
-  const f=lireANoter(),deja=new Set(f.map(x=>x.l.id));let n=0;
+  const f=lireANoter(),deja=new Set(f.map(x=>x.l.id).concat(lireAbandons()));let n=0;
   (ls||[]).forEach(l=>{if(sansNoteIA(l)&&!deja.has(l.id)){f.push({l:JSON.parse(JSON.stringify(l)),t:0});deja.add(l.id);n++;}});
   if(n){f.sort((x,y)=>String(y.l.date).localeCompare(String(x.l.date)));ecrireANoter(f);}
 }
@@ -1422,8 +1424,12 @@ async function noterRepas(){
   if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
   noteEnCours=true;let change=false;
   const retirer=id=>ecrireANoter(lireANoter().filter(x=>x.l.id!==id));
-  // compte=true : refus propre à ce repas (3 au plus, puis abandon) ; panne du serveur ou de l'IA : simple pause
-  const echec=(id,m,compte)=>{if(compte){const g=lireANoter(),x=g.find(y=>y.l.id===id);if(x){x.t=(x.t||0)+1;ecrireANoter(x.t>=3?g.filter(y=>y!==x):g);}}
+  // échec sur un repas : il passe en fin de file (il ne bloque plus les suivants), abandonné après 5 tentatives
+  const echec=(id,m)=>{const g=lireANoter(),x=g.find(y=>y.l.id===id);
+    if(x){x.t=(x.t||0)+1;const r=g.filter(y=>y!==x);
+      if(x.t<5)r.push(x);
+      else{try{localStorage.setItem(NOTE_ABAN,JSON.stringify(lireAbandons().concat(id).slice(-500)));}catch(e){}}
+      ecrireANoter(r);}
     noteEtat(m);notePause=Date.now()+600000;};
   const vue=()=>{if(S.vue==='courbes'||S.vue==='journal')rendreSiLibre();};
   try{
@@ -1449,13 +1455,15 @@ async function noterRepas(){
       if(!cur&&S.data.journal_depuis&&it.l.date>=S.data.journal_depuis){retirer(it.l.id);continue;}
       const l=cur||it.l;
       if(!sansNoteIA(l)){retirer(it.l.id);continue;}
-      const ordre=PIA_PRE.gratuits.filter(k=>iaOk(k));
+      // rattrapage (repas anciens) : Claude Haiku d'abord pour aller vite et sûrement (~0,01 € le repas, plafond Claude
+      // du jour respecté par le serveur), gratuites en secours ; nouveau repas (q : mis en file à la saisie) : gratuites
+      const ordre=(it.q?PIA_PRE.gratuits:PIA_PRE.claude).filter(k=>iaOk(k));
       let r;
       try{r=await appel({action:'repas',repas:creneauDe(l.repas)||'midi',description:texteANoter(l),photo:'',mime:'image/jpeg',ia_ordre:ordre.length?ordre:undefined});}
-      catch(e){echec(it.l.id,'IA indisponible ('+(e.message||'réseau')+'), nouvel essai dans 10 min');break;}   // panne : jamais compté comme un refus
+      catch(e){echec(it.l.id,'IA indisponible ('+(e.message||'réseau')+'), nouvel essai dans 10 min');break;}
       const ev=r&&r.evaluation&&typeof r.evaluation==='object'?r.evaluation:null;
       const L=String((ev&&ev.lettre)||(r&&r.ligne&&r.ligne.nutriscore)||(r&&r.nutriscore)||'').trim().toLowerCase();
-      if(!/^[abcde]$/.test(L)){echec(it.l.id,'l’IA n’a pas donné de note, nouvel essai dans 10 min',true);break;}
+      if(!/^[abcde]$/.test(L)){echec(it.l.id,'l’IA n’a pas donné de note, nouvel essai dans 10 min');break;}
       // le repas a pu être modifié pendant l'analyse : on ne note que la version envoyée
       const apres=(S.data.journal||[]).find(x=>x&&x.id===l.id);
       if(apres&&apres!==l&&(Number(apres.kcal)!==Number(l.kcal)||String(apres.detail||'')!==String(l.detail||'')))continue;
