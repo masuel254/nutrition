@@ -79,6 +79,7 @@ await page.route(/cdn\.jsdelivr\.net\/.*zxing/, r => r.fulfill({ status: 200, co
 await page.route('https://api.test/**', async r => {
   const q = JSON.parse(r.request().postData() || '{}'); q.t = Date.now(); appels.push(q);
   const json = (o, s = 200) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(o) });
+  if (q.action === 'journal' && (new Date(q.fin) - new Date(q.debut)) / 864e5 > 62) return json({ ok: false, erreur: 'Période trop longue (62 jours maximum).' }); // comme le serveur
   if (q.action === 'journal') return json({ ok: true, journal: LIGNES.filter(l => l.date >= q.debut && l.date <= q.fin) });
   if (q.action === 'enregistrer') { if (enrDelai) await new Promise(f => setTimeout(f, enrDelai));
     if (enr503) return json({ ok: false }, 503); if (enrRefus) return json({ ok: false, erreur: enrRefus });
@@ -1403,6 +1404,21 @@ ok(await page.evaluate(() => { const J = [];
     const seg = [...d.querySelectorAll('.ns-seg')].map(x => x.textContent), leg = d.querySelector('.nr-leg');
     return seg[0] === '' && seg[2] === 'C' && /C\s*7 %/.test(leg.textContent) && /A\s*3 %/.test(leg.textContent) && leg.querySelectorAll('.nutri').length === 5; }),
   'Note des repas : C à 7 % avec sa lettre dans la barre, A à 3 % sans lettre mais dans la légende des 5 notes');
+
+console.log('Note des repas : historique long chargé par tranches');
+{ const j0 = appels.length;
+  const r = await page.evaluate(async () => {
+    window.__nrPause = 50;
+    const d = JSON.parse(JSON.stringify(S.data)); d.__sem = {}; d.journal_depuis = plusJours(auj(), -14);
+    d.journal = d.journal.filter(l => l.date >= d.journal_depuis);
+    const vrai = S.data; S.data = d; S.nrErr = null;
+    await nrCharger(d, plusJours(auj(), -150));
+    const res = { err: S.nrErr ? S.nrErr.m : '', manque: nrManque(d, plusJours(auj(), -150)), vieux: d.journal.some(l => l.date < plusJours(auj(), -40)) };
+    S.data = vrai; S.nrErr = null; window.__nrPause = 0; return res; });
+  const js = appels.slice(j0).filter(a => a.action === 'journal');
+  ok(!r.err && !r.manque && r.vieux && js.length >= 3 && js.every(a => (new Date(a.fin) - new Date(a.debut)) / 864e5 <= 62),
+    'Note des repas : 150 jours d historique lus par tranches de 8 semaines (le serveur refuse plus de 62 jours), plus de semaine vide');
+}
 
 console.log('Modifier un repas d un autre jour : il reste à son jour');
 { const l = { id: 'jm1', ia: 'code-barres', date: jour(-3), repas: 'Soir', detail: 'Filets de harengs (100 g)', kcal: 163, prot: 17, lip: 11, gluc: 0, fibres: 0, sucres: 0, sodium: 2600, satures: 2, sucres_ajoutes: 0,

@@ -1087,8 +1087,8 @@ button.ns-btn.on{outline:2px solid var(--ink);outline-offset:2px}
 <script>
 "use strict";
 let dernierAppel=0;
-const APP_NUM=127; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
-const APP_VERSION='08/12/2026 12h33';
+const APP_NUM=128; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
+const APP_VERSION='08/12/2026 13h10';
 const VERSION_KEY='suivi.version.installee';
 const S={cle:'suivi.config',cache:'suivi.dernier',chat:'suivi.chat',repas:'suivi.repas',foods:'suivi.foods',pending:'suivi.pending',
   cfg:null,data:null,vue:'jour',reglages:false,insp:null,inspCal:null,crb:{onglet:'poids',per:30},
@@ -2921,12 +2921,27 @@ const NR_PTS={a:5,b:4,c:3,d:2,e:1};
 function nrMediane(x){const t=x.map(y=>y.l).sort();return t[Math.floor((t.length-1)/2)];}
 // Historique du Journal pour la période : une seule requête (action journal) de debut à la veille de journal_depuis.
 function nrManque(d,debut){if(!d.journal_depuis)return false;for(let l=lundiJn(debut);l<d.journal_depuis;l=plusJours(l,7))if(!semaineChargee(d,l))return true;return false;}
+// Le serveur refuse plus de 62 jours par appel : l'historique manquant est lu par tranches de 8 semaines (56 jours),
+// les tranches déjà chargées sont sautées, courte pause entre deux appels (quota de lectures Google Sheets).
+const NR_TRANCHE=56;
 async function nrCharger(d,debut){
   if(S.nrCharge)return;S.nrCharge=true;
   const de=lundiJn(debut),fin=plusJours(d.journal_depuis,-1);
-  try{const r=await appel({action:'journal',debut:de,fin:fin});
-    if(S.data===d){d.journal=(d.journal||[]).filter(x=>!(x.date>=de&&x.date<=fin)).concat(r.journal||[]);
-      d.__sem=d.__sem||{};for(let l=de;l<=fin;l=plusJours(l,7))d.__sem[l]=true;}}
+  try{
+    let premier=true;
+    for(let a=de;a<=fin;a=plusJours(a,NR_TRANCHE)){
+      const b=plusJours(a,NR_TRANCHE-1)<fin?plusJours(a,NR_TRANCHE-1):fin;
+      let manque=false;for(let l=a;l<=b;l=plusJours(l,7))if(!semaineChargee(d,l))manque=true;
+      if(!manque)continue;
+      if(!premier)await new Promise(ok=>setTimeout(ok,window.__nrPause||1500));
+      premier=false;
+      const r=await appel({action:'journal',debut:a,fin:b});
+      if(S.data!==d)break;
+      d.journal=(d.journal||[]).filter(x=>!(x.date>=a&&x.date<=b)).concat(r.journal||[]);
+      d.__sem=d.__sem||{};for(let l=a;l<=b;l=plusJours(l,7))d.__sem[l]=true;
+      if(S.vue==='courbes')rendreSiLibre();
+    }
+  }
   catch(e){S.nrErr={d:d,m:e.message};}
   S.nrCharge=false;if(S.vue==='courbes')rendre();
 }

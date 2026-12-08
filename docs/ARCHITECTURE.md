@@ -1027,3 +1027,8 @@ Voir la section « État » en tête de ce document et `docs/TESTS.md`.
 - Piège signalé par Samuel : un repas rouvert depuis le Journal (✎) proposait « Enregistrer · Soir · aujourd'hui » ; le bouton enregistrait à la date du jour, la ligne (même `id`) était déplacée de son jour d'origine vers aujourd'hui.
 - `dateEnregistrement()` : jour du repas d'origine (`S.ajout.enregistre.date`) quand on modifie un repas enregistré, sinon aujourd'hui. Le bouton principal l'affiche (« Enregistrer · Soir · sam. 05/12 », « hier ») et l'utilise. « Autre jour » reste disponible.
 - Tests e2e « Modifier un repas d un autre jour ».
+
+## 81. Note des repas : historique long lu par tranches (08/12, appli v128)
+
+- Constat (capture de Samuel, période 90 jours) : semaines « – » et « historique incomplet : Période trop longue (62 jours maximum) ». `nrCharger` demandait tout l'historique manquant en un seul appel `journal`, refusé au-delà de 62 jours par le workflow ; les plus vieilles semaines manquaient au calcul (médiane, pourcentages, lettres par semaine).
+- `nrCharger` lit par tranches de 8 semaines (`NR_TRANCHE` = 56 jours), saute les tranches déjà chargées, 1,5 s entre deux appels (quota Google Sheets), rafraîchit l'écran à chaque tranche. Le webhook simulé des tests refuse lui aussi plus de 62 jours.
