@@ -1087,8 +1087,8 @@ button.ns-btn.on{outline:2px solid var(--ink);outline-offset:2px}
 <script>
 "use strict";
 let dernierAppel=0;
-const APP_NUM=124; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
-const APP_VERSION='08/12/2026 10h59';
+const APP_NUM=125; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
+const APP_VERSION='08/12/2026 11h49';
 const VERSION_KEY='suivi.version.installee';
 const S={cle:'suivi.config',cache:'suivi.dernier',chat:'suivi.chat',repas:'suivi.repas',foods:'suivi.foods',pending:'suivi.pending',
   cfg:null,data:null,vue:'jour',reglages:false,insp:null,inspCal:null,crb:{onglet:'poids',per:30},
@@ -1371,7 +1371,7 @@ function basculerJourLocal(d){
    suivante ; IA indisponible : pause de 10 min. */
 const NOTE_ABAN='suivi.anoter.abandon';   // identifiants abandonnés après 5 échecs : jamais remis en file
 function lireAbandons(){try{const v=JSON.parse(localStorage.getItem(NOTE_ABAN));return Array.isArray(v)?v:[];}catch(e){return [];}}
-const NOTE_CLE='suivi.anoter',NOTE_FINI='suivi.anoter.fini',NOTE_SEM='suivi.anoter.semaine',NOTE_ETAT='suivi.anoter.etat',NOTE_PAS=20000;   // 20 s entre deux notations (8 s provoquait des refus de connexion)
+const NOTE_CLE='suivi.anoter',NOTE_FINI='suivi.anoter.fini',NOTE_SEM='suivi.anoter.semaine',NOTE_ETAT='suivi.anoter.etat',NOTE_PAS=20000;   // 20 s entre deux notations et entre deux semaines lues (quota de lectures Google Sheets)
 let noteEnCours=false,notePause=0;
 function lireANoter(){try{const v=JSON.parse(localStorage.getItem(NOTE_CLE));return Array.isArray(v)?v.filter(x=>x&&x.l&&x.l.id):[];}catch(e){return [];}}
 function ecrireANoter(f){try{localStorage.setItem(NOTE_CLE,JSON.stringify(f));}catch(e){}}
@@ -1446,6 +1446,9 @@ async function noterRepas(){
         catch(e){noteEtat('lecture de l’historique impossible ('+(e.message||'réseau')+')');notePause=Date.now()+600000;break;}
         vue();
         if(!encore)break;
+        // pause aussi entre deux semaines lues : sans elle, les lectures s'enchaînaient et dépassaient le quota
+        // de lectures Google Sheets (« too many requests » sur Read Users API)
+        await new Promise(ok=>setTimeout(ok,window.__notePas||NOTE_PAS));
         continue;
       }
       const it=f[0];

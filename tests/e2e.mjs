@@ -78,7 +78,7 @@ await page.route('https://app.test/**', r => {
 // bibliothèque de scan : la vraie (node_modules), servie à la place du CDN
 await page.route(/cdn\.jsdelivr\.net\/.*zxing/, r => r.fulfill({ status: 200, contentType: 'application/javascript', body: readFileSync(join(ICI, '..', 'node_modules', '@zxing', 'browser', 'umd', 'zxing-browser.min.js')) }));
 await page.route('https://api.test/**', async r => {
-  const q = JSON.parse(r.request().postData() || '{}'); appels.push(q);
+  const q = JSON.parse(r.request().postData() || '{}'); q.t = Date.now(); appels.push(q);
   const json = (o, s = 200) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(o) });
   if (q.action === 'journal' && journalKO) return json({ ok: false }, 503);
   if (q.action === 'journal') return json({ ok: true, journal: LIGNES.filter(l => l.date >= q.debut && l.date <= q.fin) });
@@ -1444,7 +1444,9 @@ console.log('Note de l IA pour les repas composés (et rattrapage des anciens)')
     'rattrapage : demande identique à une analyse tapée (aliments et quantités seulement), Claude Haiku d abord, jamais Sonnet');
   ok(await page.evaluate(() => (S.data.journal.find(l => l.id === 'man2') || {}).nutriscore === 'b' && lireANoter().length === 0 && !!localStorage.getItem(NOTE_FINI)),
     'rattrapage : historique lu semaine par semaine jusqu au premier jour, note visible tout de suite, file vide');
-  ok(appels.filter(a => a.action === 'journal' && a.debut && a.fin && plusJoursT(a.debut, 6) === a.fin).length >= 6, 'rattrapage : une semaine par appel (pas tout l historique d un coup)');
+  const sems = appels.filter(a => a.action === 'journal' && a.debut && a.fin && plusJoursT(a.debut, 6) === a.fin);
+  ok(sems.length >= 6, 'rattrapage : une semaine par appel (pas tout l historique d un coup)');
+  ok(sems.slice(1).every((a, i) => a.t - sems[i].t >= 250), 'rattrapage : une pause entre deux semaines lues (quota Google Sheets)');
   await page.evaluate(() => noterRepas());
   ok(enrs().length === e0 + 2, 'rattrapage : rien n est renoté au passage suivant');
 

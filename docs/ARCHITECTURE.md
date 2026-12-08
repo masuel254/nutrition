@@ -1009,3 +1009,8 @@ Voir la section « État » en tête de ce document et `docs/TESTS.md`.
 
 - Rattrapage (repas déjà présents, sans `q`) : ordre `PIA_PRE.claude` (Claude Haiku d'abord, ~0,01 € le repas, plafond Claude du jour appliqué par le serveur, gratuites en secours ; jamais Sonnet), à la demande de Samuel pour finir vite. Nouveaux repas composés (`q`) : `PIA_PRE.gratuits`.
 - Échec sur un repas (panne, réponse vide du workflow, pas de note) : il passe en fin de file, les suivants passent ; abandon après 5 tentatives, identifiant gardé dans `suivi.anoter.abandon` (500 au plus) pour ne jamais être remis en file par `enfilerLignes`.
+
+## 78. Note IA : rattrapage au rythme du quota Google Sheets (08/12, appli v125)
+
+- Cause des échecs (exécutions n8n de 11h44, capture de Samuel) : nœud « Read Users API », « The service is receiving too many requests from you », quota de lectures Google Sheets (~60/min). Chaque appel au workflow lit plusieurs feuilles ; le rattrapage enchaînait les lectures de semaines sans pause quand la file était vide.
+- `noterRepas` attend `NOTE_PAS` (20 s) après chaque semaine lue, comme après chaque repas noté. Test e2e : pause entre deux semaines lues (horodatage des appels du webhook simulé).
