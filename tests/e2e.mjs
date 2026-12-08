@@ -1398,6 +1398,14 @@ console.log('Nouveau jour (réveil le matin, décalage horaire)');
   ok(appels.filter(a => a.action === 'data').length === n0, 'décalage horaire : aucun appel en boucle au serveur');
 }
 
+console.log('Note des repas : légende complète sous la barre');
+ok(await page.evaluate(() => { const J = [];
+    'abbbbbbbbbbbbccdddddddeeeeeee'.split('').forEach((l, i) => J.push({ date: auj(), ia: 'flash', nutriscore: l, id: 'lg' + i }));
+    const h = blocNotesRepas({ jours: [{ date: auj(), repas: 1 }], journal: J }, 7), d = document.createElement('div'); d.innerHTML = h;
+    const seg = [...d.querySelectorAll('.ns-seg')].map(x => x.textContent), leg = d.querySelector('.nr-leg');
+    return seg[0] === '' && seg[2] === 'C' && /C\s*7 %/.test(leg.textContent) && /A\s*3 %/.test(leg.textContent) && leg.querySelectorAll('.nutri').length === 5; }),
+  'Note des repas : C à 7 % avec sa lettre dans la barre, A à 3 % sans lettre mais dans la légende des 5 notes');
+
 console.log('Note de l IA pour les repas composés (et rattrapage des anciens)');
 { const enrs = () => appels.filter(a => a.action === 'enregistrer');
   const notes = () => appels.filter(a => a.action === 'repas' && /^Oeufs durs \(2 pièces\)/.test(a.description || ''));
@@ -1412,7 +1420,8 @@ console.log('Note de l IA pour les repas composés (et rattrapage des anciens)')
   // l'historique ne se lit pas : le repas déjà chargé est noté quand même, l'échec est affiché avec « Réessayer »
   journalKO = true;
   let e0 = enrs().length, n0 = notes().length;
-  await page.evaluate(() => { window.__noteTest = true; notePause = 0; });
+  ok(await page.evaluate(() => NOTE_PAS) === 20000, 'note IA : 20 s entre deux notations');
+  await page.evaluate(() => { window.__noteTest = true; window.__notePas = 300; notePause = 0; });
   await page.evaluate(() => noterRepas());
   ok(enrs().length === e0 + 1 && enrs().slice(-1)[0].id === 'man2' && enrs().slice(-1)[0].nutriscore === 'b',
     'note IA : le repas déjà chargé est noté tout de suite, sans attendre la lecture de l historique');

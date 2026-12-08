@@ -323,6 +323,9 @@ input::placeholder,textarea::placeholder{color:var(--soft);font-weight:300}
   color:#fff;min-width:0;transition:width .25s ease}
 .ns-seg b{font-size:13px;font-weight:700}
 .ns-seg small{font-size:10px;opacity:.92;margin-top:1px}
+.nr-leg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:8px;font-size:13px;color:var(--soft)}
+.nr-leg .nutri{width:18px;height:18px;font-size:10px}
+.nr-leg-s{opacity:.6}
 .ns-leg{display:flex;flex-wrap:wrap;gap:10px 16px;margin-top:12px}
 .ns-leg-i{display:flex;align-items:center;gap:7px}
 .ns-leg-i>div{display:flex;flex-direction:column;line-height:1.15}
@@ -1084,8 +1087,8 @@ button.ns-btn.on{outline:2px solid var(--ink);outline-offset:2px}
 <script>
 "use strict";
 let dernierAppel=0;
-const APP_NUM=122; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
-const APP_VERSION='08/12/2026 08h54';
+const APP_NUM=123; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
+const APP_VERSION='08/12/2026 09h09';
 const VERSION_KEY='suivi.version.installee';
 const S={cle:'suivi.config',cache:'suivi.dernier',chat:'suivi.chat',repas:'suivi.repas',foods:'suivi.foods',pending:'suivi.pending',
   cfg:null,data:null,vue:'jour',reglages:false,insp:null,inspCal:null,crb:{onglet:'poids',per:30},
@@ -1364,9 +1367,9 @@ function basculerJourLocal(d){
    Un repas « manuel » sans note est envoyé à l'IA (gratuites seulement) avec ses aliments, quantités et valeurs :
    on ne garde que sa note A à E et son avis, la ligne est réenregistrée sous le même identifiant (aliments,
    quantités, calories inchangés). Rattrapage : tout le journal est lu une fois et les anciens repas composés sans
-   note sont mis en file. File en localStorage, un repas toutes les 8 s, appli ouverte ; reprise à l'ouverture
+   note sont mis en file. File en localStorage, un repas toutes les 20 s, appli ouverte ; reprise à l'ouverture
    suivante ; IA indisponible : pause de 10 min. */
-const NOTE_CLE='suivi.anoter',NOTE_FINI='suivi.anoter.fini',NOTE_SEM='suivi.anoter.semaine',NOTE_ETAT='suivi.anoter.etat',NOTE_PAS=8000;
+const NOTE_CLE='suivi.anoter',NOTE_FINI='suivi.anoter.fini',NOTE_SEM='suivi.anoter.semaine',NOTE_ETAT='suivi.anoter.etat',NOTE_PAS=20000;   // 20 s entre deux notations (8 s provoquait des refus de connexion)
 let noteEnCours=false,notePause=0;
 function lireANoter(){try{const v=JSON.parse(localStorage.getItem(NOTE_CLE));return Array.isArray(v)?v.filter(x=>x&&x.l&&x.l.id):[];}catch(e){return [];}}
 function ecrireANoter(f){try{localStorage.setItem(NOTE_CLE,JSON.stringify(f));}catch(e){}}
@@ -1463,7 +1466,7 @@ async function noterRepas(){
       catch(e){echec(it.l.id,'enregistrement de la note impossible ('+(e.message||'réseau')+')');break;}
       (S.data.journal||[]).forEach(x=>{if(x&&x.id===l.id){x.nutriscore=L;x.evaluation=ev;}});
       retirer(it.l.id);noteEtat('');change=true;vue();
-      await new Promise(ok=>setTimeout(ok,NOTE_PAS));
+      await new Promise(ok=>setTimeout(ok,window.__notePas||NOTE_PAS));   // __notePas : raccourci pour les tests
     }
   }finally{
     noteEnCours=false;
@@ -2959,7 +2962,9 @@ function blocNotesRepas(d,per){
   h+='<div class="ns-tete"><div class="ns-note nr-note"><b style="color:'+EV_COUL[L.toUpperCase()]+'">'+L.toUpperCase()+'</b><small>médiane</small></div>'+
     '<div class="ns-tete-t"><b>'+(['a','b'].filter(g=>N[g]).map(g=>P(g)+' '+pc(g)+' %').join(' · ')||'Aucun repas A ou B')+'</b>'+
     '<small>sur '+R.length+' repas consommé'+(R.length>1?'s':'')+' noté'+(R.length>1?'s':'')+' par l’IA · '+lib+att+'</small></div></div>';
-  h+='<div class="ns-barre">'+'abcde'.split('').map(g=>N[g]?'<span class="ns-seg" style="width:'+(N[g]/R.length*100).toFixed(2)+'%;background:'+EV_COUL[g.toUpperCase()]+'">'+(pc(g)>=11?'<b>'+g.toUpperCase()+'</b><small>'+pc(g)+'%</small>':'')+'</span>':'').join('')+'</div>';
+  h+='<div class="ns-barre">'+'abcde'.split('').map(g=>N[g]?'<span class="ns-seg" style="width:'+(N[g]/R.length*100).toFixed(2)+'%;background:'+EV_COUL[g.toUpperCase()]+'">'+(pc(g)>=11?'<b>'+g.toUpperCase()+'</b><small>'+pc(g)+'%</small>':N[g]/R.length>=0.05?'<b>'+g.toUpperCase()+'</b>':'')+'</span>':'').join('')+'</div>'+
+    // légende : toutes les notes présentes et leur part (une petite part reste lisible)
+    '<div class="nr-leg">'+'abcde'.split('').filter(g=>N[g]).map(g=>P(g)+' '+pc(g)+' %').join('<span class="nr-leg-s">·</span>')+'</div>';
   // une lettre par semaine (8 au plus), quand la période couvre au moins deux semaines
   const lun=[];for(let l=lundiJn(debut);l<=auj();l=plusJours(l,7))lun.push(l);
   if(lun.length>=2&&(per===0||per>=14)){
