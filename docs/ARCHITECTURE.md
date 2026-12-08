@@ -969,3 +969,9 @@ Voir la section « État » en tête de ce document et `docs/TESTS.md`.
 - `basculerJourLocal(d)` : si `aujourdhui.date` est antérieure au jour du téléphone, les totaux d'hier passent dans `d.jours` (s'ils n'y sont pas, avec la cible) et `aujourdhui` repart de zéro (`date` du jour, sommes à 0, `parRepas` vide). Appelée au démarrage sur le cache, au retour dans l'appli et au passage de minuit, avant `rafraichir()`. `reference.date` n'est pas modifiée : `jourChange()` force toujours le rechargement, et les chiffres du serveur remplacent tout.
 - Décalage horaire (séjour au Cap-Vert) : le serveur calcule « aujourd'hui » à l'heure de Paris et peut être en avance d'un jour. `jourChange()` et le bandeau « Ce relevé date du » ne réagissent plus qu'à des données plus anciennes (`<` au lieu de `!==`) : plus de bandeau trompeur ni de rechargement chaque minute.
 - Tests e2e « Nouveau jour (réveil le matin, décalage horaire) » : serveur lent (2,5 s), zéro immédiat sans les repas d'hier, hier dans la semaine, chiffres du serveur ensuite, serveur en avance sans bandeau ni appels en boucle.
+
+## 72. Retrait du bloc « Qualité des produits scannés » (08/12, appli v119)
+
+- Demande de Samuel : il scanne très rarement, le bloc (Progrès › Calories, répartition des Nutri-Scores des produits scannés consommés) n'apportait rien et alarmait sur un seul produit.
+- `blocNutriscore()` et son appel dans l'onglet Calories supprimés. `nrManque` / `nrCharger` restent (utilisés par la note des repas, l'alcool et le Journal). Les Nutri-Scores des produits restent enregistrés avec les aliments (`ns`).
+- Tests e2e : l'onglet Calories n'affiche plus le bloc ; l'ancien test de calcul du bloc est remplacé.

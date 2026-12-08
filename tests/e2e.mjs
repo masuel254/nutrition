@@ -176,6 +176,7 @@ ok(await page.locator('.vue.on #p-envoi').count() === 0, 'Courbes : plus de sais
 await page.click('[data-cong="calories"]'); await page.click('[data-cper="7"]');
 ok(/Sous besoins/i.test(await texte('.vue.on .tuiles')) && await page.locator('[data-cper="7"].on').count() === 1, 'Courbes : onglet Calories sur 7 jours');
 ok(await page.evaluate(() => [...document.querySelectorAll('.vue.on .tu small')].every(e => e.scrollWidth <= e.clientWidth + 1)) && /Écart/i.test(await texte('.vue.on .tuiles')), 'Courbes : titres des tuiles entiers (Écart, plus coupé)');
+ok(/Régularité/.test(await texte('.vue.on')) && !/Qualité des produits scannés/.test(await texte('.vue.on')), 'Courbes : onglet Calories sans le bloc « Qualité des produits scannés » (retiré)');
 await page.click('[data-cper="3"]');
 ok(await page.locator('[data-cper="3"].on').count() === 1 && /\/ 3/.test(await texte('.vue.on .tuiles')), 'Courbes : période 3 jours sur les calories');
 await page.click('[data-cper="7"]');
@@ -1029,14 +1030,7 @@ console.log('Scan de plusieurs produits d\'affilée');
   ok(await page.evaluate(() => S.ajout.resultat.aliments.map(a => a.ns || '-').join('') === 'ba-'), 'scan : chaque produit garde son Nutri-Score (yaourt B, pain A, jambon sans note)');
   await page.locator('.resu [data-ai="0"][data-d="1"]').click();
   ok(await page.evaluate(() => S.ajout.resultat.aliments[0].ns === 'b' && alimentsAEnvoyer(S.ajout.resultat)[0].ns === 'b'), 'scan : le Nutri-Score suit la quantité réglée et part à l enregistrement');
-  ok(await page.evaluate(() => { const d = { jours: [{ date: plusJours(auj(), -40), repas: 2 }], journal: [
-      { date: auj(), ia: 'flash', nutriscore: 'c', evaluation: 'x', aliments: [{ nom: 'Riz', ns: '' }, { nom: 'Yaourt', ns: 'b' }, { nom: 'Biscuit', ns: 'e' }] },
-      { date: plusJours(auj(), -2), ia: 'code-barres', nutriscore: '', aliments: [{ nom: 'Pain', ns: 'a' }, { nom: 'Compote', ns: 'a' }] },
-      { date: plusJours(auj(), -3), ia: 'code-barres', nutriscore: 'd', aliments: [{ nom: 'Ancien scan' }] },
-      { date: plusJours(auj(), -20), ia: 'code-barres', nutriscore: 'a', aliments: [{ nom: 'Muesli', ns: 'a' }] }] };
-    const t7 = blocNutriscore(d, 7), t30 = blocNutriscore(d, 30);
-    return /sur 5 produits consommés · 7 derniers jours/.test(t7) && !/Muesli/.test(t7) && /sur 6 produits consommés · 30 derniers jours/.test(t30); }),
-    'Qualité des produits scannés : un produit par aliment scanné (même dans un repas de l IA), anciens scans seuls comptés, suit la période');
+  ok(!(await page.evaluate(() => typeof blocNutriscore !== 'undefined')), 'Qualité des produits scannés : bloc retiré de Progrès › Calories (scans trop rares)');
   await page.evaluate(() => { S.ajout.resultat = null; S.ajout.ajoutEnCours = false; S.ajout.confirm = null; S.ajout.histo = []; rendre(); });
   await page.click('nav button[data-vue="jour"]'); }
 
@@ -1318,7 +1312,7 @@ console.log('Note des repas');
   ok(new RegExp('sur ' + a.R.length + ' repas consommés notés par l’IA · depuis le début').test(t) && (await page.locator('.vue.on .nr .nr-sem .nutri').count()) === 8, 'Note des repas : Tout = depuis le début (' + a.R.length + ' repas), 8 semaines au plus');
   await page.click('.vue.on [data-cper="30"]');
   await page.click('.vue.on [data-cong="calories"]');
-  ok(/sur 1 produit consommé/.test(await texte('.vue.on')) && !/repas consommés notés/.test(await texte('.vue.on')), 'Produits scannés : seules les lignes du scan comptent, plus les notes IA des repas');
+  ok(!/produit consommé|Qualité des produits scannés/.test(await texte('.vue.on')) && !/repas consommés notés/.test(await texte('.vue.on')), 'Calories : ni produits scannés (bloc retiré) ni notes IA des repas');
   await page.click('nav button[data-vue="jour"]'); }
 
 console.log('Enregistrement immédiat (envoi en arrière-plan)');
