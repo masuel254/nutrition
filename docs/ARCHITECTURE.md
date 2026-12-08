@@ -1021,3 +1021,9 @@ Voir la section « État » en tête de ce document et `docs/TESTS.md`.
 - Mention en haut du Journal et dans « Note de tes repas » seulement si un repas attend sa note ou si le dernier essai a échoué (avec « Réessayer »). Échec : fin de file, pause de 10 min, abandon après 5 tentatives ; supprimé ou refusé : retiré de la file.
 - Repas scannés (`ia` = `code-barres`) : notés aussi par l'IA à l'enregistrement s'ils n'ont pas d'avis (`evaluation`), même quand ils portent le Nutri-Score d'un produit seul ; la ligne garde `ia` = `code-barres`, le Nutri-Score officiel reste dans chaque aliment (`ns`). `estScan` n'écarte plus des statistiques que les scans sans avis de l'IA.
 - Clés localStorage obsolètes laissées sans effet : `suivi.anoter.fini`, `suivi.anoter.semaine`.
+
+## 80. Modifier un repas d'un autre jour : il reste à son jour (08/12, appli v127)
+
+- Piège signalé par Samuel : un repas rouvert depuis le Journal (✎) proposait « Enregistrer · Soir · aujourd'hui » ; le bouton enregistrait à la date du jour, la ligne (même `id`) était déplacée de son jour d'origine vers aujourd'hui.
+- `dateEnregistrement()` : jour du repas d'origine (`S.ajout.enregistre.date`) quand on modifie un repas enregistré, sinon aujourd'hui. Le bouton principal l'affiche (« Enregistrer · Soir · sam. 05/12 », « hier ») et l'utilise. « Autre jour » reste disponible.
+- Tests e2e « Modifier un repas d un autre jour ».

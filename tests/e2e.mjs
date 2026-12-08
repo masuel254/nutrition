@@ -1404,6 +1404,23 @@ ok(await page.evaluate(() => { const J = [];
     return seg[0] === '' && seg[2] === 'C' && /C\s*7 %/.test(leg.textContent) && /A\s*3 %/.test(leg.textContent) && leg.querySelectorAll('.nutri').length === 5; }),
   'Note des repas : C à 7 % avec sa lettre dans la barre, A à 3 % sans lettre mais dans la légende des 5 notes');
 
+console.log('Modifier un repas d un autre jour : il reste à son jour');
+{ const l = { id: 'jm1', ia: 'code-barres', date: jour(-3), repas: 'Soir', detail: 'Filets de harengs (100 g)', kcal: 163, prot: 17, lip: 11, gluc: 0, fibres: 0, sucres: 0, sodium: 2600, satures: 2, sucres_ajoutes: 0,
+    aliments: [{ nom: 'Filets de harengs', quantite: '100 g', kcal: 163, prot: 17, lip: 11, gluc: 0, fibres: 0, sucres: 0, sodium: 2600, satures: 2, sucres_ajoutes: 0 }] };
+  // comme le crayon du Journal : repas rouvert, ligne d'origine retenue
+  await page.evaluate(x => { const A = S.ajout; A.repas = 'soir'; A.dateAutre = x.date; A.enregistre = { id: x.id, date: x.date, repas: x.repas, detail: x.detail, kcal: x.kcal };
+    A.resultat = resultatDepuis(alimentsLigne(x), 'soir', 'Repris de ton journal, sans nouvelle analyse.'); A.resultat.ia = x.ia; A.confirm = null; S.vue = 'ajout'; S.reglages = false; rendre(); }, l);
+  const lib = await page.evaluate(d => libJourCourt(d).toLowerCase(), l.date);
+  ok((await texte('#e-auj')).includes('Soir · ' + lib) && !/aujourd’hui/.test(await texte('#e-auj')), 'repas rouvert depuis le Journal : le bouton principal propose son jour d origine (' + lib + ')');
+  const n0 = appels.filter(a => a.action === 'enregistrer').length;
+  await page.click('#e-auj'); await page.waitForTimeout(600);
+  const p = appels.filter(a => a.action === 'enregistrer').slice(n0)[0] || {};
+  ok(p.id === 'jm1' && p.date === l.date, 'enregistré à son jour d origine, même ligne (pas déplacé à aujourd hui)');
+  await page.evaluate(() => { const A = S.ajout; A.enregistre = null; A.confirm = null; A.resultat = resultatDepuis([{ nom: 'Pomme', quantite: '1', kcal: 80 }], 'encas', ''); rendre(); });
+  ok(/· aujourd’hui/.test(await texte('#e-auj')), 'nouveau repas : le bouton principal reste « aujourd’hui »');
+  await page.evaluate(() => { const A = S.ajout; A.resultat = null; A.confirm = null; A.enregistre = null; S.data.journal = S.data.journal.filter(l => l.id !== 'jm1'); S.vue = 'jour'; rendre(); });
+}
+
 console.log('Note de l IA pour les nouveaux repas composés');
 { const enrs = () => appels.filter(a => a.action === 'enregistrer');
   const notes = () => appels.filter(a => a.action === 'repas' && /^Oeufs durs \(2 pièces\)/.test(a.description || ''));

@@ -1087,8 +1087,8 @@ button.ns-btn.on{outline:2px solid var(--ink);outline-offset:2px}
 <script>
 "use strict";
 let dernierAppel=0;
-const APP_NUM=126; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
-const APP_VERSION='08/12/2026 12h15';
+const APP_NUM=127; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
+const APP_VERSION='08/12/2026 12h33';
 const VERSION_KEY='suivi.version.installee';
 const S={cle:'suivi.config',cache:'suivi.dernier',chat:'suivi.chat',repas:'suivi.repas',foods:'suivi.foods',pending:'suivi.pending',
   cfg:null,data:null,vue:'jour',reglages:false,insp:null,inspCal:null,crb:{onglet:'poids',per:30},
@@ -2874,7 +2874,9 @@ function vueAjout(d){
     }
     else if(!r.ligne)h+='<p class="note">Choisis un repas ci-dessus pour l\'enregistrer.</p>';
     else{
-      h+='<div class="confirme"><button class="primaire e-go" id="e-auj"'+(A.confirm==='envoi'?' disabled':'')+'>Enregistrer · '+esc(r.ligne.repas)+' · aujourd’hui</button>'+
+      // repas rouvert depuis le Journal (ou déjà enregistré un autre jour) : le bouton principal garde son jour d'origine
+      const jo=dateEnregistrement();
+      h+='<div class="confirme"><button class="primaire e-go" id="e-auj"'+(A.confirm==='envoi'?' disabled':'')+'>Enregistrer · '+esc(r.ligne.repas)+' · '+(jo===auj()?'aujourd’hui':libJourCourt(jo).toLowerCase())+'</button>'+
          '<div class="e-autres"><button class="lien" id="e-autre">Autre jour</button><button class="lien" id="e-non">Ne pas enregistrer</button></div>';
       if(A.confirm==='date')h+='<label for="e-date">Quel jour</label><input id="e-date" type="date" max="'+auj()+'" value="'+esc(A.dateAutre||auj())+'"><button class="primaire" id="e-valide">Enregistrer à cette date</button>';
       if(A.confirm==='envoi')h+='<p class="note"><span class="attente"></span>Enregistrement en cours</p>';
@@ -3152,6 +3154,11 @@ function plusJours(iso,n){const x=new Date(iso+'T12:00:00');x.setDate(x.getDate(
 function semaineChargee(d,lun){
   if(!d.journal_depuis)return true;           // ancien workflow : tout est déjà là
   return lun>=d.journal_depuis||!!(d.__sem&&d.__sem[lun]);
+}
+// Jour du bouton principal d'enregistrement : celui du repas d'origine quand on modifie un repas enregistré, sinon aujourd'hui
+function dateEnregistrement(){
+  const e=S.ajout&&S.ajout.enregistre,d=e&&e.date;
+  return d&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&d<=auj()?d:auj();
 }
 function libJourCourt(iso){
   if(iso===auj())return 'Aujourd’hui';
@@ -6631,7 +6638,7 @@ function brancher(){
       ecrireRepasCache();rendre();
     });
   });
-  on('#e-auj','click',()=>enregistrer(auj()));
+  on('#e-auj','click',()=>enregistrer(dateEnregistrement()));
   on('#e-autre','click',()=>{S.ajout.confirm='date';rendre();});
   on('#e-non','click',()=>{S.ajout.confirm='refus';rendre();});
   on('#e-date','change',e=>{S.ajout.dateAutre=e.target.value;});
