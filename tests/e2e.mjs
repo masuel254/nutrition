@@ -67,7 +67,7 @@ const PRODUITS = {
 };
 const COMPTES = [{ uid: 'u1', prenom: 'Test', statut: 'actif', role: 'administrateur', telegram: true, ia: true, niveau: 'oui', claude: { a: 5, c: 2, h: 6, s: 1 } },
   { uid: 'u2', prenom: 'Hugo', statut: 'actif', role: 'utilisateur', telegram: false, ia: false, niveau: 'non', claude: { a: 0, c: 0, h: 0, s: 0 } }];
-let enrDelai = 0, enrRefus = '', enr503 = false, dataDelai = 0; // dataDelai : action data lente (réveil le matin) // enregistrer : réponse lente, refus, panne serveur
+let enrDelai = 0, enrRefus = '', enr503 = false, dataDelai = 0, noteKO = false; // dataDelai : action data lente (réveil le matin) // enregistrer : réponse lente, refus, panne serveur
 const appels = []; let reponseVide = 1, ia503 = true, secoursTest = false, menuKO = false, ancienFav = false, iaRep = null;
 await page.route('https://app.test/**', r => {
   const img = new URL(r.request().url()).pathname.match(/^\/(img\/(?:imc\/[fh]-\d+|ico\/[a-z]+)\.webp)$/); // vraies images du dépôt
@@ -83,6 +83,10 @@ await page.route('https://api.test/**', async r => {
   if (q.action === 'enregistrer') { if (enrDelai) await new Promise(f => setTimeout(f, enrDelai));
     if (enr503) return json({ ok: false }, 503); if (enrRefus) return json({ ok: false, erreur: enrRefus });
     if (reponseVide-- > 0) return r.fulfill({ status: 200, body: '' }); return json({ ok: true, enregistre: true, id: q.id, date: q.date, repas: q.repas, kcal: q.kcal }); }
+  if (q.action === 'repas' && /Quantités pesées/.test(q.description || '')) { // note IA d'un repas composé
+    if (noteKO) return json({ ok: false, ia: true, erreur: 'IA indisponible.' }, 503);
+    return json({ ok: true, enregistre: false, ia: 'flash', evaluation: { lettre: 'B', titre: 'Bon équilibre', phrase: 'Protéines correctes, peu de sucres ajoutés.' },
+      aliments: [{ nom: 'Autre estimation', quantite: '1', kcal: 999 }], ligne: { nutriscore: 'b', kcal: 999 } }); }
   if (q.action === 'repas' && iaRep) return json(iaRep);
   if (q.action === 'repas' && secoursTest) return json({ ok: true, enregistre: false, repas: 'Soir', date: jour(0), secours: 'claude', ia: 'claude', echecs: 'Flash : 429 quota', incertitude: 'moyenne', note: '', aliments: [{ nom: 'Poulet', quantite: '200 g', kcal: 400, prot: 50, lip: 20, gluc: 0 }], total: { kcal: 400, prot: 50, lip: 20, gluc: 0 }, ligne: { repas: 'Soir', detail: 'Poulet (200 g)', kcal: 400, prot: 50, lip: 20, gluc: 0 } });
   if (q.action === 'repas' && ia503) return json({ ok: false, ia: true, erreur: "L'IA de Google est indisponible pour le moment." }, 503);
@@ -1390,6 +1394,63 @@ console.log('Nouveau jour (réveil le matin, décalage horaire)');
   ok(!(/Ce relevé date du/.test(await texte('body'))) && await page.evaluate(() => !jourChange()), 'décalage horaire (serveur en avance) : pas de bandeau « relevé daté », pas de rechargement forcé');
   await page.evaluate(() => { S.data.reference.date = auj(); S.data.aujourdhui.date = auj(); rendre(); });
   ok(appels.filter(a => a.action === 'data').length === n0, 'décalage horaire : aucun appel en boucle au serveur');
+}
+
+console.log('Note de l IA pour les repas composés (et rattrapage des anciens)');
+{ const enrs = () => appels.filter(a => a.action === 'enregistrer');
+  const notes = () => appels.filter(a => a.action === 'repas' && /Quantités pesées/.test(a.description || ''));
+  // deux anciens repas composés à la main sans note (dont un hors de la période chargée), un déjà noté, un supprimé ensuite
+  const vieux = { id: 'man1', ia: 'manuel', date: jour(-45), repas: 'Matin', detail: 'Oeufs durs (2 pièces), Krisprolls (26 g)', nutriscore: '', kcal: 257, prot: 17, lip: 13, gluc: 19, fibres: 2, sucres: 1, sodium: 300, satures: 4, sucres_ajoutes: 1,
+    aliments: [{ nom: 'Oeufs durs', quantite: '2 pièces', kcal: 155, prot: 13, lip: 11, gluc: 1, fibres: 0, sucres: 1, sodium: 140, satures: 3, sucres_ajoutes: 0 },
+      { nom: 'Krisprolls', quantite: '26 g', kcal: 102, prot: 4, lip: 2, gluc: 18, fibres: 2, sucres: 0, sodium: 160, satures: 1, sucres_ajoutes: 1 }] };
+  const recent = Object.assign({}, vieux, { id: 'man2', date: jour(-2) }), note = Object.assign({}, vieux, { id: 'man3', date: jour(-3), nutriscore: 'a' }),
+    sansId = Object.assign({}, vieux, { id: '', date: jour(-4) });
+  LIGNES.push(vieux, recent, note, sansId);
+  await page.evaluate(r => { S.data.journal.unshift(r); try { localStorage.removeItem('suivi.anoter'); localStorage.removeItem('suivi.anoter.rattrapage'); } catch (e) {} }, recent);
+  const e0 = enrs().length, n0 = notes().length;
+  await page.evaluate(() => { window.__noteTest = true; notePause = 0; window.__pas = NOTE_PAS; });
+  await page.evaluate(() => noterRepas());
+  const nouveaux = enrs().slice(e0);
+  ok(notes().length - n0 === 2 && nouveaux.length === 2 && nouveaux.every(p => p.nutriscore === 'b' && p.evaluation && p.evaluation.lettre === 'B' && p.ia === 'manuel'),
+    'rattrapage : les 2 anciens repas composés sans note sont notés par l IA (pas celui déjà noté, ni l ancien sans identifiant)');
+  const p1 = nouveaux.find(p => p.id === 'man1');
+  ok(p1 && p1.kcal === 257 && p1.aliments.length === 2 && p1.aliments[0].nom === 'Oeufs durs' && p1.date === jour(-45) && /Oeufs durs/.test(p1.detail),
+    'rattrapage : même identifiant et même date, aliments, quantités et calories inchangés (seules la note et l avis changent)');
+  ok(/Quantités pesées/.test(notes().slice(-1)[0].description) && /257 kcal/.test(notes().slice(-1)[0].description) && notes().slice(-1)[0].ia_ordre.every(k => ['flash', 'lite', 'groq', 'gemma'].includes(k)),
+    'note IA : l IA reçoit les aliments et les valeurs, IA gratuites seulement');
+  ok(await page.evaluate(() => (S.data.journal.find(l => l.id === 'man2') || {}).nutriscore === 'b' && lireANoter().length === 0 && !!localStorage.getItem(NOTE_RATT)),
+    'rattrapage : note visible tout de suite dans l appli, file vide, rattrapage fait une seule fois');
+  await page.evaluate(() => noterRepas());
+  ok(enrs().length === e0 + 2, 'rattrapage : rien n est renoté au passage suivant');
+
+  // nouveau repas composé (Refaire d'un repas sans note) : noté en tâche de fond après l'enregistrement
+  await page.evaluate(() => { NOTE_PAS; });
+  await page.evaluate(r => { const A = S.ajout; A.resultat = resultatDepuis(alimentsLigne(r), 'matin', ''); A.resultat.ia = 'manuel'; A.confirm = null; A.enregistre = null; S.vue = 'ajout'; rendre(); }, vieux);
+  await page.click('#e-auj'); await page.waitForTimeout(800);
+  const idNouveau = await page.evaluate(() => S.ajout.enregistre.id);
+  ok(await page.evaluate(id => lireANoter().some(x => x.l.id === id), idNouveau), 'nouveau repas composé : mis en file pour la note de l IA');
+  await page.evaluate(() => rafraichir().then(() => { S.data.journal.unshift(JSON.parse(JSON.stringify(lireANoter()[0].l))); }));
+  await page.evaluate(() => noterRepas());
+  const dernier = enrs().slice(-1)[0];
+  ok(dernier.id === idNouveau && dernier.nutriscore === 'b' && dernier.kcal === 257, 'nouveau repas composé : noté B par l IA, réenregistré sous le même identifiant');
+  await page.click('nav button[data-vue="courbes"]');
+  if (await page.locator('[data-cong="qualite"]').count()) await page.click('[data-cong="qualite"]');
+  ok(!(/L’IA note tes repas composés/.test(await texte('.vue.on'))), 'Note des repas : plus de mention d attente une fois tout noté');
+
+  // IA indisponible : pause, rien d'enregistré, la file reste
+  noteKO = true;
+  await page.evaluate(r => { aNoter(Object.assign({}, r, { id: 'man9', date: auj() })); S.data.journal.unshift(Object.assign({}, r, { id: 'man9', date: auj() })); notePause = 0; }, vieux);
+  const e1 = enrs().length; await page.evaluate(() => noterRepas());
+  ok(enrs().length === e1 && await page.evaluate(() => lireANoter().length === 1 && notePause > Date.now()), 'IA indisponible : rien n est enregistré, le repas reste en file, nouvel essai plus tard');
+  if (await page.locator('[data-cong="qualite"]').count()) { await page.evaluate(() => rendre()); }
+  ok(/L’IA note tes repas composés à la main : encore 1 repas/.test(await page.evaluate(() => noteEnAttenteHtml())), 'Note des repas : mention « encore 1 repas » tant que la file n est pas vide');
+  // supprimé entre-temps : jamais recréé
+  noteKO = false;
+  await page.evaluate(() => { S.data.journal = S.data.journal.filter(l => l.id !== 'man9'); notePause = 0; dernierAppel = Date.now() + 1; }); // données rechargées depuis
+  const e2 = enrs().length; await page.evaluate(() => noterRepas());
+  ok(enrs().length === e2 && await page.evaluate(() => lireANoter().length === 0), 'repas supprimé avant sa note : retiré de la file, jamais recréé');
+  LIGNES.splice(LIGNES.indexOf(vieux), 4);
+  await page.evaluate(() => { window.__noteTest = false; S.data.journal = S.data.journal.filter(l => !/^man/.test(l.id || '')); S.vue = 'jour'; S.ajout.resultat = null; S.ajout.confirm = null; rendre(); });
 }
 
 console.log('Affichage');
