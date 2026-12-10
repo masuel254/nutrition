@@ -34,6 +34,7 @@ Lire avant toute modification :
     Toujours annoncer à Samuel ce numéro (« v94 ») avec la date dans le récapitulatif de livraison.
 - **Mettre toujours à jour la section « État » de ce fichier** à chaque livraison (version, nombre de vérifications e2e, dernière section de `docs/ARCHITECTURE.md`), sans demander à Samuel.
 - Workflow : toujours repasser la **mise en page automatique** (`tools/layout.py`) avant de livrer le JSON.
+- **Workflow n8n : le modifier soi-même en ligne, sans demander** (consigne de Samuel du 10/12/2026), par l'API n8n (voir Déploiement), une fois le code vérifié hors n8n et `node tools/check_workflow.mjs` au vert. Sauvegarder la version d'avant dans le scratchpad, jamais dans git, et contrôler ensuite que la version publiée est la nouvelle et que le workflow est actif. Annoncer le numéro de workflow (« v70 ») dans le récapitulatif.
 - Nouveau credential n8n : **demander son ID à Samuel** avant de livrer (jamais de clé dans le JSON).
 - **Pousser sur `main` d'emblée, sans demander**, une fois les contrôles et tous les tests au vert (consigne de Samuel du 10/12/2026). Un push sur `main` met l'appli en ligne pour tout le monde : jamais avant que tout soit vert, et jamais de secret (`node tools/verif_secrets.mjs`).
 - Fin de tâche : dire en deux ou trois lignes ce qui a changé, les tests passés, et ce que Samuel doit faire
