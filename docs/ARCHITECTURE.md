@@ -1086,3 +1086,11 @@ Voir la section « État » en tête de ce document et `docs/TESTS.md`.
 - Restant : 220 nœuds (avec les couloirs de mise en page), 53 nœuds Google Sheets. Webhook contrôlé après publication (jeton bidon : 401 « Jeton invalide »).
 - `tools/layout.py` tolère un groupe vide (plus de groupe Telegram).
 - Suite prévue : photos hors Telegram (stockage à décider, voir le récapitulatif de la session), alertes et sauvegarde dans l'appli (panneau admin, téléchargement), puis migration de toutes les feuilles vers les Data Tables de n8n et abandon de Google Sheets.
+
+## 89. Workflow v72 : photos de progression sur le disque du VPS (10/12, fait en ligne par l'API n8n)
+
+- Les photos ne passent plus par Telegram. Fichiers à plat dans `/home/node/.n8n-files` (volume Docker `n8n_files`, voir CLAUDE.md « Déploiement ») : `photo_<uid>_<date>_<type>_<16 hex>.jpg`. Le nœud « Read/Write Files from Disk » ne crée pas de sous-dossier, d'où les noms à plat ; il ne sait pas supprimer : une photo supprimée est écrasée par un contenu vide (`Photo Vide API` → `Photo Efface API`).
+- Mesures.fichier vaut `vps:<nom du fichier>`. L'ancien format Telegram (`file_id#chat:msg`) reste lu par la branche de secours (`Photo File API`, `Photo Suppr Archive`), à retirer avec les derniers nœuds Telegram.
+- Nœuds : `Photo Send API` remplacé par `Photo Ecrit API` (sortie d'erreur → `Respond Photo KO`) ; lecture : `Build Photo Get` (nom assaini, autre compte refusé) → `Photo VPS?` → `Photo Lit API` → `Photo B64 API` ; suppression : `Archive VPS?` → `Photo Vide API` → `Photo Efface API` → `Reponse Photo Gerer`.
+- Migration faite le 10/12 par un workflow temporaire (supprimé ensuite) : les 12 photos existantes copiées depuis Telegram, les 12 lignes de Mesures passées en `vps:`, relecture des 12 fichiers (JPEG de 151 à 194 Ko).
+- 225 nœuds. Test hors n8n : `node tests/n8n_photos_vps.cjs` (15 vérifications ; lit `n8n/Agent_Nutrition.json`).
