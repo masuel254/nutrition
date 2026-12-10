@@ -1067,3 +1067,13 @@ Voir la section « État » en tête de ce document et `docs/TESTS.md`.
 - Workflow v69 (fait le 10/12 depuis une session cloud, par l'API n8n, sans passer par le PC) : le prompt de menu de `Build Vision API` demande `lettre` par plat, avec le barème de `evaluation.lettre` des repas ; `Parse IA API` la garde (A à E en majuscule, sinon vide). Vérifié hors n8n (plat « b » → « B », « Z » → vide, sans lettre → vide), `check_workflow` OK, version publiée et active. Aucun nœud ajouté, mise en page inchangée.
 - La copie locale du PC (`n8n/Agent_Nutrition.json`) est désormais en retard : la remplacer par un export du workflow en ligne avant toute autre modification.
 - Tests e2e : pastilles, tri par note, plat seul enregistré avec sa lettre.
+
+## 87. Workflow v70 : feuille Users en cache (10/12, fait en ligne par l'API n8n)
+
+- Mesure avant (100 dernières exécutions du webhook, 10/12) : **24 en échec**, toutes sur « The service is receiving too many requests from you » (quota Google Sheets, ~60 lectures/min), surtout sur `Read Users API`, relue à chaque appel de l'appli. Action `data` (rechargement après chaque enregistrement) : 7 lectures Sheets à la suite, 6,3 s en médiane, 14 échecs sur 43. `Read Users API` : 0,6 à 0,9 s en médiane, jusqu'à 5,4 s.
+- Nouveaux nœuds : `Webhook API` → `Cache Users API` (Code) → `Users en cache?` (IF sur `_lire`) → sortie vraie : `Read Users API` → `Users API` ; sortie fausse : `Users API` → `Auth API`.
+- `Cache Users API` : copie des lignes de Users dans `staticData.usersCache = {t, rows}`, relue au plus toutes les 5 min ; relue tout de suite si le jeton n'est pas dans la copie (nouveau compte, nouveau jeton), pour `photo`, et pour les actions qui écrivent dans Users (`admin`, `compte`, `favoris`, `invite`), avec 20 s sans cache ensuite (`staticData.usersInval`). Une révocation faite hors de l'appli (feuille, bot) peut donc mettre jusqu'à 5 min à s'appliquer.
+- `Users API` : rend la copie ou les lignes lues (et met la copie à jour). `Read Users API` passe en `continueRegularOutput` : si Sheets refuse, la dernière copie de moins de 6 h est reprise ; sans copie, erreur comme avant.
+- `Build Photo API`, `Build Invite API`, `Build Admin API`, `Build Compte API` lisent `$('Users API')` au lieu de `$('Read Users API')`.
+- Limite connue : `staticData` est enregistré en entier à la fin de chaque exécution ; une mise à jour de la copie peut, rarement, écraser un compteur (`claudeMois`) modifié en même temps par une autre exécution.
+- Test hors n8n : `node tests/n8n_cache_users.cjs` (12 vérifications ; lit `n8n/Agent_Nutrition.json`).

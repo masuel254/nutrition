@@ -78,6 +78,7 @@ node n8n/run_tests.mjs                          # tests des nœuds du workflow (
 python tools/layout.py n8n/Agent_Nutrition.json n8n/Agent_Nutrition.json
                                                 # mise en page du workflow
 node tools/verif_secrets.mjs                    # aucun secret ni JSON de workflow suivi par git
+node tests/n8n_cache_users.cjs                  # test hors n8n du cache Users (lit n8n/Agent_Nutrition.json)
 node tools/recup_workflow.mjs                   # workflow publié dans n8n -> n8n/Agent_Nutrition.json (archive l'ancien)
 ```
 
@@ -124,7 +125,7 @@ Commandes Claude Code du projet : `/livrer` (contrôles + versions + récapitula
 
 ## État au 10/12/2026
 - Appli v133 (`APP_VERSION` 10/12/2026 22h40), e2e 512 vérifications au vert, dernière entrée détaillée : `docs/ARCHITECTURE.md` sections 36 à 86.
-- Workflow v69 (450 nœuds, note A à E par plat dans la lecture de menu), modifié en ligne par l'API n8n le 10/12 : la copie du PC est en retard, la remplacer par un export avant toute modification locale.
+- Workflow v70 (453 nœuds, feuille Users en cache 5 min, section 87), modifié en ligne par l'API n8n le 10/12 : la copie du PC est en retard, la récupérer (`node tools/recup_workflow.mjs`) avant toute modification locale.
 - Historique détaillé des versions : `docs/ARCHITECTURE.md` (sections 12 à 25 et tableaux « État » en tête).
 
 ## Hors sujet
