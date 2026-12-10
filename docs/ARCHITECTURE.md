@@ -1124,3 +1124,14 @@ Voir la section « État » en tête de ce document et `docs/TESTS.md`.
 - Correction : réaffichage seulement si une note a été posée ou si la file ou son état ont changé, et jamais pendant les Réglages.
 - Test e2e : file vide, `noterRepas()` n'appelle pas `rendre()`.
 - v138 : Réglages ne lisent plus les comptes à chaque ouverture, seulement quand l'onglet Inviter est affiché (sinon l'arrivée de la liste redessinait les Réglages). Toucher l'onglet Inviter lance la lecture. Test e2e : pas d'appel `admin` en ouvrant les Réglages sur un autre onglet.
+
+## 93. Google Sheets remplacé par les Data Tables de n8n (11/12, workflow v74, appli v139)
+
+- Demande de Samuel : abandonner complètement Google Sheets (lenteurs, quota de 60 lectures par minute qui faisait échouer des appels).
+- 9 tables `nutrition_*` (Users, Journal, Poids, Params, Activite, Mesures, Invitations, Crises, Analyses), toutes les colonnes en texte ; `id` étant réservé, Journal.id devient `id_repas` et Crises.id `id_crise`.
+- Migration le 11/12 vers 0h30 : export des 9 feuilles par un workflow temporaire, copie par l'API (`POST /data-tables/{id}/rows`), relecture et comparaison ligne à ligne avec le code de lecture : identique, sauf 239 valeurs de `satures`/`sucres_ajoutes` que Sheets rendait en texte et qui reviennent en nombre (toujours lues par `num()`). Feuille relue juste avant et juste après la bascule : inchangée.
+- Workflow v74 (script de conversion, pas de modification à la main) : 32 lectures → « Read … DT » (Data Table, get, tout, tri par identifiant) + « Read … » (Code, `tools/dt_lecture_n8n.js`) qui garde l'ancien nom, si bien qu'aucun des nœuds Code existants n'a changé ; 6 ajouts → insert, 13 « append or update » → upsert sur la même clé, 2 suppressions → deleteRows par identifiant de ligne (`row_number`). Valeurs écrites converties en texte (`''` si vide, JSON si objet). `Locate Del API` rend l'identifiant de ligne au lieu du rang dans la feuille. Options gardées (une seule fois, erreur tolérée), `alwaysOutputData` sur les écritures pour que la réponse parte toujours.
+- Vérifié sur le serveur : table de test (upsert deux fois = une ligne, suppression), puis action `data` du compte administrateur identique à la v73 au champ près, 1,7 s au lieu de 6,5 s ; `journal` 1,6 s, `admin` 0,9 s, `photo_get` 1,2 s ; repas de test enregistré, réenregistré, supprimé (0,9 s au lieu de 3,1 s), seconde suppression refusée. Lecture du Journal entier : 48 ms au lieu d'environ 1,5 s.
+- La feuille Google reste en l'état (figée au 11/12 0h30), plus lue ni écrite ; Samuel peut la supprimer, ainsi que le credential Google Sheets.
+- Appli v139 : message « Trop de requêtes vers le serveur » (plus « Google Sheets »).
+- Tests : `node tests/n8n_data_tables.cjs` (17 vérifications) ; les autres tests n8n passent sur la v74.

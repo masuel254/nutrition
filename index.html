@@ -1107,8 +1107,8 @@ button.ns-btn.on{outline:2px solid var(--ink);outline-offset:2px}
 <script>
 "use strict";
 let dernierAppel=0;
-const APP_NUM=138; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
-const APP_VERSION='11/12/2026 00h22';
+const APP_NUM=139; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
+const APP_VERSION='11/12/2026 00h39';
 const VERSION_KEY='suivi.version.installee';
 const S={cle:'suivi.config',cache:'suivi.dernier',chat:'suivi.chat',repas:'suivi.repas',foods:'suivi.foods',pending:'suivi.pending',
   cfg:null,data:null,vue:'jour',reglages:false,insp:null,inspCal:null,crb:{onglet:'poids',per:30},
@@ -1319,7 +1319,7 @@ async function appel(corps){
       if(minuteur)clearTimeout(minuteur);
     }
     if(r.status===429){
-      const e=new Error('Trop de requêtes vers Google Sheets. Attends une minute et réessaie.');
+      const e=new Error('Trop de requêtes vers le serveur. Attends une minute et réessaie.');
       e.reseau=true; // transitoire : a rejouer plus tard, jamais a jeter
       throw e;
     }

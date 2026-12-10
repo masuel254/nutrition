@@ -1,12 +1,12 @@
 # Agent Nutrition : consignes pour Claude Code
 
 Application personnelle de suivi nutritionnel de Samuel (administrateur) et de quelques invités.
-Deux briques qui partagent la même base Google Sheets :
+Deux briques qui partagent la même base (Data Tables de n8n depuis le 11/12/2026, Google Sheets abandonné) :
 
 - **PWA** (ce dépôt, publié par GitHub Pages) : `index.html` (un seul fichier, HTML + CSS + JS inline,
   environ 400 Ko), `sw.js` (service worker), `manifest.webmanifest`, icônes.
 - **Workflow n8n « Agent Nutrition »** (serveur `https://vps-444b360b.vps.ovh.net`, webhook `nutrition/api`) :
-  API de l'appli, IA (Gemini, Groq, Claude, Gemma), Google Sheets. Son export JSON vit
+  API de l'appli, IA (Gemini, Groq, Claude, Gemma), Data Tables. Son export JSON vit
   **uniquement en local** dans `n8n/Agent_Nutrition.json` (ignoré par git, voir Sécurité).
 
 Lire avant toute modification :
@@ -38,7 +38,7 @@ Lire avant toute modification :
 - Nouveau credential n8n : **demander son ID à Samuel** avant de livrer (jamais de clé dans le JSON).
 - **Pousser sur `main` d'emblée, sans demander**, une fois les contrôles et tous les tests au vert (consigne de Samuel du 10/12/2026). Un push sur `main` met l'appli en ligne pour tout le monde : jamais avant que tout soit vert, et jamais de secret (`node tools/verif_secrets.mjs`).
 - Fin de tâche : dire en deux ou trois lignes ce qui a changé, les tests passés, et ce que Samuel doit faire
-  (pousser, réimporter le workflow dans n8n, ajouter une colonne dans Sheets...).
+  (pousser, réimporter le workflow dans n8n, ajouter une colonne dans une Data Table...).
 
 ## Sécurité (non négociable)
 
@@ -97,8 +97,11 @@ Commandes Claude Code du projet : `/livrer` (contrôles + versions + récapitula
 - **API** : un seul POST vers le webhook avec un champ `action` (`data`, `repas`, `poids`, `params`, `suppr`, `conseil`,
   `enregistrer`, `barcode`, `activite`, `mesure`, `photo`, `photo_get`, `photo_gerer`, `journal`, `admin`, `compte`,
   `rappel`, `crise`, `favoris`, `invite`). Le Switch `Action` du workflow route chaque action vers sa branche.
-- **Google Sheets** : mapping **par nom de colonne** (ajouter une colonne ne casse rien). Feuilles : Users, Journal,
-  Poids, Params, Invitations, Crises, Activite, Mesures, Analyses. Params est un journal daté (`date_effet`).
+- **Données : Data Tables de n8n** (plus de Google Sheets depuis le 11/12/2026, workflow v74). Tables `nutrition_users`, `_journal`, `_poids`,
+  `_params`, `_invitations`, `_crises`, `_activite`, `_mesures`, `_analyses` ; toutes les colonnes en texte. Params est un journal daté (`date_effet`).
+  Chaque lecture = nœud Data Table « Read … DT » + nœud Code « Read … » (code commun `tools/dt_lecture_n8n.js`) qui rend les lignes au format
+  Sheets (nombres, `''`, `row_number` = identifiant de ligne, `id_repas`/`id_crise` → `id`, la colonne `id` étant réservée). Écritures en texte,
+  upsert sur la clé (Journal `id_repas`, Users `uid`, Mesures/Activite `cle`, Invitations `code`, Crises `id_crise`).
 - **Appli et Telegram iso** : mêmes calculs, mêmes chiffres. Le bloc de calcul commun est recopié à l'identique
   dans 15 nœuds Code ; référence : `n8n/lib_calculs_n8n.js`. Toute modification d'un calcul se fait partout.
 - **Cible calorique** : cible = max(round(MB × 0,75), besoins + écart). Appli : `PLANCHER_MB=0.75`, `ciblePrevue()`.
@@ -126,12 +129,12 @@ Commandes Claude Code du projet : `/livrer` (contrôles + versions + récapitula
   Le nœud Execute Command et le module `fs` des nœuds Code sont désactivés (défaut n8n 2) : passer par le nœud « Read/Write Files from Disk ».
 - Workflow : Samuel réimporte `n8n/Agent_Nutrition.json` dans n8n (Import from file, remplace l'existant),
   vérifie les credentials, enregistre et active. Credentials par ID : Groq `XPVXmC8miWlyPE1a`,
-  Claude `JoqQ4ay5xIRB9G2C`, Google Sheets `ut38KIHX9AdxsvQy`.
-- Nouvelle colonne Sheets : le dire explicitement à Samuel (feuille, nom exact, format Texte brut si date ou clé).
+  Claude `JoqQ4ay5xIRB9G2C` (Google Sheets `ut38KIHX9AdxsvQy` n'est plus utilisé depuis v74).
+- Nouvelle colonne : l'ajouter soi-même à la Data Table par l'API n8n (`POST /api/v1/data-tables/{id}/columns`, type `string`), puis l'ajouter aux nœuds d'écriture concernés.
 
 ## État au 10/12/2026
-- Appli v138 (`APP_VERSION` 11/12/2026 00h22), e2e 525 vérifications au vert, dernière entrée détaillée : `docs/ARCHITECTURE.md` sections 36 à 92.
-- Workflow v73 (224 nœuds, plus aucun nœud Telegram, feuille Users en cache 5 min, photos et sauvegarde sur le disque du VPS, alertes dans Réglages › Inviter, sections 87 à 90), modifié en ligne par l'API n8n le 10/12 : la copie du PC est en retard, la récupérer (`node tools/recup_workflow.mjs`) avant toute modification locale. Chantier suivant : Google Sheets remplacé par les Data Tables de n8n.
+- Appli v139 (`APP_VERSION` 11/12/2026 00h39), e2e 525 vérifications au vert, dernière entrée détaillée : `docs/ARCHITECTURE.md` sections 36 à 93.
+- Workflow v74 (256 nœuds, données dans les Data Tables de n8n, plus aucun Google Sheets ni Telegram, photos et sauvegarde sur le disque du VPS, alertes dans Réglages › Inviter, sections 87 à 93), modifié en ligne par l'API n8n le 11/12 : la copie du PC est en retard, la récupérer (`node tools/recup_workflow.mjs`) avant toute modification locale.
 - Historique détaillé des versions : `docs/ARCHITECTURE.md` (sections 12 à 25 et tableaux « État » en tête).
 
 ## Hors sujet
