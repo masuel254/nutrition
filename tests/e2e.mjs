@@ -1585,6 +1585,9 @@ console.log('Note de l IA pour les nouveaux repas composés');
   ok(enrs().length === e2 && await page.evaluate(() => lireANoter().length === 0), 'repas supprimé avant sa note : retiré de la file, jamais recréé');
   ok(await page.evaluate(async () => { let n = 0; const o = window.noterRepas; window.noterRepas = () => { n++; }; await rafraichir(); await new Promise(r => setTimeout(r, 500)); window.noterRepas = o; return n === 1; }),
     'note IA : lancée dès le rechargement des données, sans attendre le tour d une minute');
+  ok(await page.evaluate(async () => { localStorage.setItem('suivi.anoter', '[]'); localStorage.removeItem('suivi.anoter.etat'); notePause = 0; S.vue = 'journal'; rendre();
+      let n = 0; const o = window.rendre; window.rendre = () => { n++; o(); }; await noterRepas(); window.rendre = o; return n === 0; }),
+    'note IA : rien à noter, pas de réaffichage du Journal (plus de « flash »)');
   await page.evaluate(() => { window.__noteTest = false; localStorage.removeItem('suivi.anoter.etat'); S.data.journal = S.data.journal.filter(l => !/^man/.test(l.id || '')); S.vue = 'jour'; S.ajout.resultat = null; S.ajout.confirm = null; rendre(); });
 }
 

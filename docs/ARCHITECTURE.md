@@ -1116,3 +1116,10 @@ Voir la section « État » en tête de ce document et `docs/TESTS.md`.
 - Note de l'IA des repas composés : `rafraichir()` lance `noterRepas()` 300 ms après la relecture des données. Avant, seul le tour d'une minute la lançait (jusqu'à 60 s d'attente en plus des 10 à 20 s de l'IA).
 - Côté serveur, le gain viendra de la migration vers les Data Tables (plus de relecture du Journal entier).
 - Tests e2e : suppression retirée sans attendre (serveur lent), confirmée après relecture, refus du serveur (le repas revient avec le message), notation lancée au rechargement.
+
+## 92. Plus de « flash » dans Journal et Réglages (11/12, appli v137)
+
+- Signalé par Samuel : un clignotement en arrivant dans Réglages ou le Journal (déjà présent avant v136, plus fréquent depuis).
+- Cause : `noterRepas()` réaffichait l'écran à chaque passage (tour d'une minute, et depuis v136 chaque `rafraichir()`), même sans repas à noter ; et comme `S.vue` reste `journal` sous les Réglages, ceux-ci étaient redessinés aussi.
+- Correction : réaffichage seulement si une note a été posée ou si la file ou son état ont changé, et jamais pendant les Réglages.
+- Test e2e : file vide, `noterRepas()` n'appelle pas `rendre()`.

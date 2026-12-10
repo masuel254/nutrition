@@ -1107,8 +1107,8 @@ button.ns-btn.on{outline:2px solid var(--ink);outline-offset:2px}
 <script>
 "use strict";
 let dernierAppel=0;
-const APP_NUM=136; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
-const APP_VERSION='11/12/2026 00h13';
+const APP_NUM=137; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
+const APP_VERSION='11/12/2026 00h18';
 const VERSION_KEY='suivi.version.installee';
 const S={cle:'suivi.config',cache:'suivi.dernier',chat:'suivi.chat',repas:'suivi.repas',foods:'suivi.foods',pending:'suivi.pending',
   cfg:null,data:null,vue:'jour',reglages:false,insp:null,inspCal:null,crb:{onglet:'poids',per:30},
@@ -1429,6 +1429,7 @@ async function noterRepas(){
   if(navigator.webdriver&&!window.__noteTest)return;   // tests automatisés : seulement quand le test l'active
   if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
   noteEnCours=true;let change=false;
+  const avant=JSON.stringify([lireANoter().length,lireNoteEtat()]);   // pour ne réafficher que si quelque chose a bougé
   const retirer=id=>ecrireANoter(lireANoter().filter(x=>x.l.id!==id));
   // échec sur un repas : il passe en fin de file (il ne bloque plus les suivants), abandonné après 5 tentatives
   const echec=(id,m)=>{const g=lireANoter(),x=g.find(y=>y.l.id===id);
@@ -1437,7 +1438,7 @@ async function noterRepas(){
       else{try{localStorage.setItem(NOTE_ABAN,JSON.stringify(lireAbandons().concat(id).slice(-500)));}catch(e){}}
       ecrireANoter(r);}
     noteEtat(m);notePause=Date.now()+600000;};
-  const vue=()=>{if(S.vue==='courbes'||S.vue==='journal')rendreSiLibre();};
+  const vue=()=>{if(!S.reglages&&(S.vue==='courbes'||S.vue==='journal'))rendreSiLibre();};
   try{
     const enFile=id=>(S.file||[]).some(x=>x&&x.payload&&x.payload.id===id);
     for(let garde=0;garde<1000;garde++){
@@ -1475,7 +1476,8 @@ async function noterRepas(){
   }finally{
     noteEnCours=false;
     if(change){try{localStorage.setItem(S.cache,JSON.stringify(S.data));}catch(e){}}
-    if(S.vue==='courbes'||S.vue==='journal')rendreSiLibre();
+    // rien de noté ni d'état changé : pas de réaffichage (il faisait « flasher » Journal et Réglages)
+    if((change||JSON.stringify([lireANoter().length,lireNoteEtat()])!==avant)&&!S.reglages&&(S.vue==='courbes'||S.vue==='journal'))rendreSiLibre();
   }
 }
 // refus du serveur : on reprend ses chiffres (le provisoire disparaît)
