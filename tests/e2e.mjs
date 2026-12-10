@@ -289,6 +289,7 @@ await page.click('#g-annule'); delete DATA.crises[0].duree; await page.evaluate(
 await page.click('.vue.on [data-cong="poids"]');
 
 console.log('Réglages');
+const nAdmAvantRegl = appels.length;
 await page.click('#b-reglages'); await page.waitForTimeout(300);
 ok((await page.inputValue('#g-ecart')) === '-600' && /Besoins 2.280 kcal . 600 = <?b?>?\s*cible 1.680 kcal|Besoins 2.280 kcal . 600 = cible 1.680 kcal/.test(await texte('#g-apercu')) && !/plus de 25 %/.test(await texte('#g-apercu')) && /Attention, ta cible est sous ton métabolisme/.test(await texte('#g-apercu')), 'objectif sèche : -600 reste sous le métabolisme mais au-dessus du plancher (cible 1 680), avertissement sans plafonnement');
 await page.fill('#g-ecart', '-1000'); await page.dispatchEvent('#g-ecart', 'input');
@@ -304,6 +305,7 @@ ok(await page.locator('#rg-onglets [data-rg]').count() === 5 && await page.locat
 await page.click('[data-rg="reperes"]');
 ok(await page.locator('#ch-macros').isVisible() && await page.locator('#g-ecart').isHidden(), 'onglet Repères : macros visibles, objectif masqué');
 ok(await page.locator('#b-reglages.pt-al').count() === 1 && await page.locator('[data-rg="inviter"].pt-al').count() === 1 && appels.filter(a => a.action === 'admin').length >= 1, 'alertes : pastille sur Réglages et sur l onglet Inviter (4 non lues)');
+ok(!appels.slice(nAdmAvantRegl).some(a => a.action === 'admin'), 'Réglages : comptes pas lus tant que l onglet Inviter n est pas ouvert (pas de « flash »)');
 await page.click('[data-rg="inviter"]'); await page.waitForSelector('#adm-al');
 ok(await page.locator('#adm-al .adm-al-l').count() === 5 && await page.locator('#adm-al .adm-al-l.neuf').count() === 4 && /4 nouvelles/i.test(await texte('[data-rgp="inviter"]')) && /👋 Hugo/.test(await texte('#adm-al')), 'alertes : 5 dernières affichées, 4 nouvelles, notification d inscription comprise');
 await page.click('#adm-al-tout');

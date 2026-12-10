@@ -1123,3 +1123,4 @@ Voir la section « État » en tête de ce document et `docs/TESTS.md`.
 - Cause : `noterRepas()` réaffichait l'écran à chaque passage (tour d'une minute, et depuis v136 chaque `rafraichir()`), même sans repas à noter ; et comme `S.vue` reste `journal` sous les Réglages, ceux-ci étaient redessinés aussi.
 - Correction : réaffichage seulement si une note a été posée ou si la file ou son état ont changé, et jamais pendant les Réglages.
 - Test e2e : file vide, `noterRepas()` n'appelle pas `rendre()`.
+- v138 : Réglages ne lisent plus les comptes à chaque ouverture, seulement quand l'onglet Inviter est affiché (sinon l'arrivée de la liste redessinait les Réglages). Toucher l'onglet Inviter lance la lecture. Test e2e : pas d'appel `admin` en ouvrant les Réglages sur un autre onglet.

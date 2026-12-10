@@ -1107,8 +1107,8 @@ button.ns-btn.on{outline:2px solid var(--ink);outline-offset:2px}
 <script>
 "use strict";
 let dernierAppel=0;
-const APP_NUM=137; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
-const APP_VERSION='11/12/2026 00h18';
+const APP_NUM=138; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
+const APP_VERSION='11/12/2026 00h22';
 const VERSION_KEY='suivi.version.installee';
 const S={cle:'suivi.config',cache:'suivi.dernier',chat:'suivi.chat',repas:'suivi.repas',foods:'suivi.foods',pending:'suivi.pending',
   cfg:null,data:null,vue:'jour',reglages:false,insp:null,inspCal:null,crb:{onglet:'poids',per:30},
@@ -6942,6 +6942,7 @@ function brancher(){
     S.regTab=b.dataset.rg;
     document.querySelectorAll('[data-rg]').forEach(x=>{const o=x===b;x.classList.toggle('on',o);x.setAttribute('aria-selected',o);});
     document.querySelectorAll('.rg-p').forEach(p=>{p.hidden=p.dataset.rgp!==S.regTab;});
+    if(S.regTab==='inviter'&&S.adm.comptes===null){rendre();return;}   // lance la lecture des comptes
     hautPage();
   }));
   document.querySelectorAll('.g-envoi').forEach(bt=>bt.addEventListener('click',async()=>{
@@ -7000,7 +7001,8 @@ function brancher(){
     }catch(err){S.adm.etat='ko';S.adm.message=err.message;if(S.adm.comptes===null)S.adm.comptes=[];}
     rendre();
   }
-  if($('#adm-inviter')&&S.adm.comptes===null&&S.adm.etat!=='charge'&&S.adm.etat!=='ko'){
+  // comptes lus seulement quand l'onglet Inviter est affiché : sinon leur arrivée redessinait les Réglages (« flash »)
+  if($('#adm-inviter')&&S.regTab==='inviter'&&S.adm.comptes===null&&S.adm.etat!=='charge'&&S.adm.etat!=='ko'){
     S.adm.etat='charge';
     appel({action:'admin',op:'liste'}).then(r=>{S.adm.comptes=r.comptes||[];S.adm.invitations=r.invitations||[];majAlertes(r);S.adm.etat=null;})
       .catch(err=>{S.adm.comptes=[];S.adm.etat='ko';S.adm.message=err.message;}).then(()=>{if(S.reglages)rendre();});
