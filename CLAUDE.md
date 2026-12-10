@@ -105,9 +105,9 @@ Commandes Claude Code du projet : `/livrer` (contrôles + versions + récapitula
   Claude `JoqQ4ay5xIRB9G2C`, Google Sheets `ut38KIHX9AdxsvQy`.
 - Nouvelle colonne Sheets : le dire explicitement à Samuel (feuille, nom exact, format Texte brut si date ou clé).
 
-## État au 21/10/2026
+## État au 10/12/2026
 
-- Appli v128, dernière entrée détaillée : `docs/ARCHITECTURE.md` sections 36 à 81.
+- Appli v128 (`APP_VERSION` 08/12/2026 13h10), e2e 494 vérifications au vert, dernière entrée détaillée : `docs/ARCHITECTURE.md` sections 36 à 81.
 - Workflow v68 (449 nœuds, plancher de la cible à 75 % du métabolisme), tests n8n au vert.
 - Historique détaillé des versions : `docs/ARCHITECTURE.md` (sections 12 à 25 et tableaux « État » en tête).
 
