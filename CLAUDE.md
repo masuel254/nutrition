@@ -32,6 +32,7 @@ Lire avant toute modification :
   - `index.html` : `const APP_VERSION='JJ/MM/AAAA HHhMM';`
   - `index.html` : `const APP_NUM=N;` (numéro affiché dans Réglages, posé automatiquement à dernier commit + 1).
     Toujours annoncer à Samuel ce numéro (« v94 ») avec la date dans le récapitulatif de livraison.
+- **Mettre toujours à jour la section « État » de ce fichier** à chaque livraison (version, nombre de vérifications e2e, dernière section de `docs/ARCHITECTURE.md`), sans demander à Samuel.
 - Workflow : toujours repasser la **mise en page automatique** (`tools/layout.py`) avant de livrer le JSON.
 - Nouveau credential n8n : **demander son ID à Samuel** avant de livrer (jamais de clé dans le JSON).
 - **Commit et push uniquement quand Samuel le demande.** Un push sur `main` met l'appli en ligne pour tout le monde.
