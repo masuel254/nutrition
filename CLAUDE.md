@@ -101,6 +101,7 @@ Commandes Claude Code du projet : `/livrer` (contrôles + versions + récapitula
 
 - Appli : pousser `index.html` + `sw.js` sur `main` → GitHub Pages → bascule automatique sur les iPhone
   (aucune réinstallation). Toujours avec les versions bumpées.
+- Workflow depuis une session cloud : l'API n8n est joignable (`$N8N_URL`, en-tête `X-N8N-API-KEY: $N8N_API_KEY`, variables de l'environnement cloud, jamais recopiées). Workflow principal actif : id `mrlALQs4SSJxZpr9`. GET, sauvegarde dans le scratchpad (jamais dans git), modification ciblée des nœuds, vérification hors n8n, PUT (name, nodes, connections, settings), puis contrôle que `activeVersionId` = `versionId`.
 - Workflow : Samuel réimporte `n8n/Agent_Nutrition.json` dans n8n (Import from file, remplace l'existant),
   vérifie les credentials, enregistre et active. Credentials par ID : Groq `XPVXmC8miWlyPE1a`,
   Claude `JoqQ4ay5xIRB9G2C`, Google Sheets `ut38KIHX9AdxsvQy`.
@@ -108,7 +109,7 @@ Commandes Claude Code du projet : `/livrer` (contrôles + versions + récapitula
 
 ## État au 10/12/2026
 - Appli v133 (`APP_VERSION` 10/12/2026 22h40), e2e 512 vérifications au vert, dernière entrée détaillée : `docs/ARCHITECTURE.md` sections 36 à 86.
-- Workflow v68 (449 nœuds, plancher de la cible à 75 % du métabolisme), tests n8n au vert.
+- Workflow v69 (450 nœuds, note A à E par plat dans la lecture de menu), modifié en ligne par l'API n8n le 10/12 : la copie du PC est en retard, la remplacer par un export avant toute modification locale.
 - Historique détaillé des versions : `docs/ARCHITECTURE.md` (sections 12 à 25 et tableaux « État » en tête).
 
 ## Hors sujet

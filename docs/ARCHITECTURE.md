@@ -1059,10 +1059,11 @@ Voir la section « État » en tête de ce document et `docs/TESTS.md`.
 - Pas de rattrapage (règle de la section 79) : un plat de menu déjà enregistré se note en le rouvrant (✎) puis Enregistrer.
 - Tests e2e : plats du menu mis en file ; plat de menu déjà noté ou repas hors menu non remis en file.
 
-## 86. Ajouter › Menu : note A à E par plat (10/12, appli v133, workflow v69 à faire)
+## 86. Ajouter › Menu : note A à E par plat (10/12, appli v133, workflow v69)
 
 - Demande de Samuel : voir la note (lettre A à E) de chaque plat dès la lecture de la carte.
 - Appli : `lettrePlat(p)` lit `p.lettre` (A à E, sinon rien). Pastille colorée (`EV_COUL`) devant le nom du plat, tri « Meilleure note » (plats sans note en dernier) quand au moins un plat est noté. Un seul plat coché et noté : sa lettre devient la note du repas (`evaluation.lettre`, `nutriscore`), pas de passage par la file de notation. Plusieurs plats : l'IA note le repas entier en tâche de fond (section 85).
 - Sans `lettre` dans la réponse (workflow avant v69) : rien ne s'affiche, comportement inchangé.
-- Workflow v69 (à faire sur le PC de Samuel) : le prompt de menu de `Build Vision API` demande `lettre` par plat, avec le barème de `evaluation.lettre` des repas ; `Parse IA API` la garde (A à E en majuscule, sinon vide).
+- Workflow v69 (fait le 10/12 depuis une session cloud, par l'API n8n, sans passer par le PC) : le prompt de menu de `Build Vision API` demande `lettre` par plat, avec le barème de `evaluation.lettre` des repas ; `Parse IA API` la garde (A à E en majuscule, sinon vide). Vérifié hors n8n (plat « b » → « B », « Z » → vide, sans lettre → vide), `check_workflow` OK, version publiée et active. Aucun nœud ajouté, mise en page inchangée.
+- La copie locale du PC (`n8n/Agent_Nutrition.json`) est désormais en retard : la remplacer par un export du workflow en ligne avant toute autre modification.
 - Tests e2e : pastilles, tri par note, plat seul enregistré avec sa lettre.
