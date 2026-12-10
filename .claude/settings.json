@@ -1,7 +1,6 @@
 {
   "permissions": {
     "allow": [
-      "Bash(curl:*)",
       "Bash(node tools/:*)",
       "Bash(node tests/e2e.mjs)",
       "Bash(node n8n/run_tests.mjs)",
