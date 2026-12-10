@@ -50,6 +50,19 @@ Lire avant toute modification :
 - Données de test **synthétiques** dans tout fichier commité. Les payloads réels (`payload*.json`) restent hors git.
 - Avant tout commit : `node tools/verif_secrets.mjs` (lancé aussi automatiquement par les hooks, voir Commandes).
 
+## Avant de travailler sur le PC (obligatoire)
+
+L'appli et le workflow sont aussi modifiés depuis des sessions cloud (sur `main` et directement dans n8n).
+Au début de chaque session sur le PC, **avant toute modification** :
+
+1. `git pull` sur `main` : récupère la dernière version de l'appli, des tests et de la doc.
+2. `node tools/recup_workflow.mjs` : remplace `n8n/Agent_Nutrition.json` par le workflow **publié dans n8n**
+   (l'ancienne copie part dans `n8n/archives/`). Il faut `N8N_API_KEY` dans les variables d'environnement du PC ;
+   sinon, dans n8n : workflow « Agent Nutrition » actif › menu … › Download, et enregistrer sous `n8n/Agent_Nutrition.json`.
+3. Lire la section « État » ci-dessous et les dernières sections de `docs/ARCHITECTURE.md`.
+
+Ne jamais réimporter dans n8n un JSON du PC qui n'a pas été récupéré ainsi : il écraserait les modifications faites en ligne.
+
 ## Commandes
 
 Poste de travail : **Windows 11** (Claude Code passe par Git Bash). Python s'appelle `python` (pas `python3`,
@@ -65,6 +78,7 @@ node n8n/run_tests.mjs                          # tests des nœuds du workflow (
 python tools/layout.py n8n/Agent_Nutrition.json n8n/Agent_Nutrition.json
                                                 # mise en page du workflow
 node tools/verif_secrets.mjs                    # aucun secret ni JSON de workflow suivi par git
+node tools/recup_workflow.mjs                   # workflow publié dans n8n -> n8n/Agent_Nutrition.json (archive l'ancien)
 ```
 
 Raccourcis : `npm test` (syntaxe + e2e), `npm run test:n8n`, `npm run bump`, `npm run layout`, `npm run secrets`.
