@@ -127,6 +127,8 @@ const vaProgres = async (o, ko) => { await page.click('nav button[data-vue="cour
 const vaCoach = () => page.click('nav button[data-vue="coach"]');
 
 console.log('Jour');
+// mesures de mise en page : attendre IBM Plex Sans (Google Fonts), la police de secours est plus large et fait passer des lignes à la ligne
+await page.evaluate(() => document.fonts.ready);
 ok(await page.evaluate(() => { const d = document.getElementById('defile'), v = document.querySelector('.v-jour .vg'), s = v ? v.closest('section') : null; const h = s ? s.getBoundingClientRect().height + parseFloat(getComputedStyle(s).marginBottom) : 0; return d.scrollHeight - h <= d.clientHeight + 1; }), 'Jour : tout tient sans défiler (390 × 844, qualité du jour affichée, hors bannière goutte)');
 ok(await page.evaluate(() => [...document.querySelectorAll('.v-jour .hero .hm-l')].every(e => e.getBoundingClientRect().height < 24)) && await page.evaluate(() => Math.round(document.querySelector('.v-jour .hero .cal-anneau svg').getBoundingClientRect().width)) === 148, 'Jour : grand cercle (148 px), protéines, lipides, glucides chacun sur une ligne');
 ok(await page.locator('.cal-pastille').count() === 1, 'pastille des calories');
