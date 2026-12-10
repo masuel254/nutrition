@@ -1097,6 +1097,8 @@ Voir la section « État » en tête de ce document et `docs/TESTS.md`.
 
 ## 90. Alertes et sauvegarde dans l'appli, plus aucun Telegram (10/12, appli v134, workflow v73)
 
+- v135 : pastille du bouton « Fermer » des Réglages décalée à droite du texte (elle mordait sur le « r »).
+
 - Demande de Samuel : abandonner Telegram ; alertes « dans l'appli seulement », sauvegarde « téléchargement depuis l'appli ».
 - Workflow « Agent Nutrition Alertes » : `Error Trigger` → `Lit Alertes E` → `Format Alerte` → `Ecrit Alertes E`. L'erreur est ajoutée à `/home/node/.n8n-files/alertes.json` (50 dernières, une par nœud et message toutes les 30 min). Code du nœud : `tools/alertes_n8n.js` (source de vérité, recopié tel quel). Plus de lecture de Users ni de Telegram.
 - Workflow principal v73 : `Notif Admin I` / `Notif Admin R` deviennent des nœuds Code qui rangent la notification (inscription, reconnexion) dans `staticData.notifsAdmin` (50 dernières).

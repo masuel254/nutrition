@@ -926,7 +926,7 @@ button.alc-c{border:0;padding:0;font-family:inherit;cursor:pointer}
 .v-jour .rep-ligne{padding:8px 0}
 .v-jour .qj{margin-top:10px;padding-top:8px}
 .seg-i button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 2px}.seg-i .ic{width:22px;height:22px}
-.bandeau .btns{display:flex;flex:none;white-space:nowrap}.bandeau .roue{display:inline-flex;align-items:center}
+.bandeau .btns{display:flex;flex:none;white-space:nowrap}.bandeau .roue{display:inline-flex;align-items:center}.bandeau .roue.pt-al{padding-right:14px}.bandeau .roue.pt-al::after{top:50%;right:0;margin-top:-5px}
 .bandeau .qui .badge{margin:0}
 .bandeau.une{padding:calc(13px + env(safe-area-inset-top)) 18px 11px}
 .bandeau.une h1{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;white-space:nowrap;overflow:hidden;font-size:18px}
@@ -1107,8 +1107,8 @@ button.ns-btn.on{outline:2px solid var(--ink);outline-offset:2px}
 <script>
 "use strict";
 let dernierAppel=0;
-const APP_NUM=134; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
-const APP_VERSION='10/12/2026 23h58';
+const APP_NUM=135; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
+const APP_VERSION='11/12/2026 00h01';
 const VERSION_KEY='suivi.version.installee';
 const S={cle:'suivi.config',cache:'suivi.dernier',chat:'suivi.chat',repas:'suivi.repas',foods:'suivi.foods',pending:'suivi.pending',
   cfg:null,data:null,vue:'jour',reglages:false,insp:null,inspCal:null,crb:{onglet:'poids',per:30},
