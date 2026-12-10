@@ -1032,3 +1032,11 @@ Voir la section « État » en tête de ce document et `docs/TESTS.md`.
 
 - Constat (capture de Samuel, période 90 jours) : semaines « – » et « historique incomplet : Période trop longue (62 jours maximum) ». `nrCharger` demandait tout l'historique manquant en un seul appel `journal`, refusé au-delà de 62 jours par le workflow ; les plus vieilles semaines manquaient au calcul (médiane, pourcentages, lettres par semaine).
 - `nrCharger` lit par tranches de 8 semaines (`NR_TRANCHE` = 56 jours), saute les tranches déjà chargées, 1,5 s entre deux appels (quota Google Sheets), rafraîchit l'écran à chaque tranche. Le webhook simulé des tests refuse lui aussi plus de 62 jours.
+
+## 82. Ajouter › Menu : lire une carte et enregistrer les plats cochés (10/12, appli v129)
+
+- Demande de Samuel : dans Ajouter, un bouton « Menu » qui fait comme le scan de menu du Coach, puis choisir (ou non) son ou ses plats, qui s'enregistrent. Maquette variante B validée.
+- Bouton `#a-menu` (icône livre) en 3e colonne de « Photo du repas » (`.aj-photo.tr`), champ fichier `#a-menu-f` sans `capture` (iOS propose appareil ou photothèque). Même action serveur `menu` que le Coach (aucun changement de workflow), mêmes gardes (profil IA vide : ouvre le choix des IA).
+- État `S.ajout.menu = {etat:'envoi'|'ok'|'ko', plats, illisible, note, ia, tri, sel:{}}`, non persisté. `panneauMenuAj()` : panneau « Carte lue · N plats », tris (ordre, kcal, protéines, purines si présentes), rubriques si la carte en a, cases à cocher (`data-mjck`), barre collée en bas du panneau (`position:sticky`, jamais `fixed`) avec le créneau (`quandPref`, partagé avec les préférés : `S.pref.cr`) et « Enregistrer 2 plats · 640 + 420 · 1 060 kcal ».
+- Enregistrement `#mj-enreg` : `prendreRepas` avec les aliments des plats cochés (même forme que `platVersRepas`), `resultat.ia` = IA qui a lu le menu, puis `enregistrer(auj())` comme les préférés. Rien de coché : bouton désactivé, « Fermer » referme sans rien écrire.
+- Tests e2e « Ajouter › Menu » (14 vérifications) : bouton, erreur de lecture, liste, tri, sélection et total, créneau changé sans perdre la sélection, payload `enregistrer` (2 aliments, 1 060 kcal, IA, créneau), pas de débordement horizontal.

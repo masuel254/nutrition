@@ -107,7 +107,7 @@ Commandes Claude Code du projet : `/livrer` (contrôles + versions + récapitula
 
 ## État au 10/12/2026
 
-- Appli v128 (`APP_VERSION` 08/12/2026 13h10), e2e 494 vérifications au vert, dernière entrée détaillée : `docs/ARCHITECTURE.md` sections 36 à 81.
+- Appli v129 (`APP_VERSION` 10/12/2026 21h06), e2e 508 vérifications au vert, dernière entrée détaillée : `docs/ARCHITECTURE.md` sections 36 à 82.
 - Workflow v68 (449 nœuds, plancher de la cible à 75 % du métabolisme), tests n8n au vert.
 - Historique détaillé des versions : `docs/ARCHITECTURE.md` (sections 12 à 25 et tableaux « État » en tête).
 

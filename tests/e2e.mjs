@@ -872,6 +872,39 @@ await page.waitForFunction(() => /trop flou/.test(document.body.innerText));
 ok(await page.locator('#c-envoi:not([disabled])').count() === 1, 'menu : erreur affichée dans le fil, Coach de nouveau disponible');
 menuKO = false;
 
+console.log('Ajouter › Menu');
+await page.click('nav button[data-vue="ajout"]');
+await page.evaluate(() => { const A = S.ajout; A.resultat = null; A.etat = null; A.ajoutEnCours = false; A.enregistre = null; A.confirm = null; A.menu = null; rendre(); });
+ok(await page.locator('#a-menu').count() === 1 && /photographie la carte/.test(await texte('.vue.on')), 'Ajouter › Menu : bouton Menu et aide présents');
+ok(await page.evaluate(() => { const d = document.getElementById('defile'); return d.scrollWidth - d.clientWidth <= 0; }), 'Ajouter › Menu : pas de débordement horizontal avec 3 boutons');
+const nbEnreg = () => appels.filter(a => a.action === 'enregistrer').length;
+const avantMenu = nbEnreg();
+menuKO = true;
+await page.setInputFiles('#a-menu-f', { name: 'menuA.jpg', mimeType: 'image/jpeg', buffer: imgPh });
+await page.waitForFunction(() => /trop flou/.test(document.body.innerText));
+ok(await page.locator('#mj-ferme').count() === 1 && await page.locator('#mj-enreg').count() === 0, 'Ajouter › Menu : erreur de lecture affichée, rien à enregistrer');
+await page.click('#mj-ferme'); menuKO = false;
+ok(await page.locator('.mj').count() === 0, 'Ajouter › Menu : Fermer retire le panneau');
+await page.setInputFiles('#a-menu-f', { name: 'menuB.jpg', mimeType: 'image/jpeg', buffer: imgPh });
+await page.waitForSelector('.mj-l');
+ok(await page.locator('.mj-l').count() === 3 && /Carte lue · 3 plats/.test(await texte('.mj')), 'Ajouter › Menu : les 3 plats lus sont listés');
+ok(await page.locator('#mj-enreg[disabled]').count() === 1, 'Ajouter › Menu : rien de coché, bouton d\'enregistrement désactivé');
+await page.click('[data-mjtri="kcal"]');
+ok(await page.locator('.mj-n b').first().innerText() === 'Tarte aux pommes', 'Ajouter › Menu : tri par moins de kcal');
+await page.locator('.mj-l', { hasText: 'Salade chèvre chaud' }).click();
+await page.locator('.mj-l', { hasText: 'Tarte aux pommes' }).click();
+ok(await page.locator('.mj-l.on').count() === 2 && /Enregistrer 2 plats/.test(await texte('#mj-enreg')) && /1.060 kcal/.test(await texte('#mj-enreg')), 'Ajouter › Menu : deux plats cochés, total 1 060 kcal sur le bouton');
+ok(nbEnreg() === avantMenu, 'Ajouter › Menu : cocher n\'enregistre rien');
+await page.click('.mj-bar [data-pf-chg]'); await page.click('.mj-bar [data-pfc="soir"]');
+ok(/Soir/.test(await texte('.mj-bar .pf-quand')) && await page.locator('.mj-l.on').count() === 2, 'Ajouter › Menu : créneau changé sans perdre la sélection');
+ok(await page.evaluate(() => { const d = document.getElementById('defile'); return d.scrollWidth - d.clientWidth <= 0; }), 'Ajouter › Menu : liste sans débordement horizontal');
+await page.click('#mj-enreg');
+await page.waitForTimeout(500);
+const envMenu = appels.filter(a => a.action === 'enregistrer').pop();
+ok(nbEnreg() === avantMenu + 1 && envMenu && envMenu.aliments.length === 2 && envMenu.aliments.reduce((t, x) => t + x.kcal, 0) === 1060 && envMenu.ia === 'flash', 'Ajouter › Menu : les 2 plats cochés sont enregistrés (1 060 kcal, IA du menu)');
+ok(/^soir$/i.test(envMenu.repas), 'Ajouter › Menu : créneau Soir transmis');
+ok(await page.locator('.mj').count() === 0, 'Ajouter › Menu : panneau refermé après enregistrement');
+
 console.log('Jour : repas déplié');
 await page.click('nav button[data-vue="jour"]');
 await page.locator('.rep-ligne').last().click();
@@ -1108,7 +1141,7 @@ ok(await page.locator('#rg-onglets .ic').count() >= 4 && await chargees('#rg-ong
 await page.click('#b-reglages');
 await page.click('nav button[data-vue="ajout"]');
 if (await page.locator('#a-nouveau').count()) await page.click('#a-nouveau');
-ok(await page.locator('.vue.on .aj-photo .ic').count() === 2 && !/📷|🖼/.test(await texte('.vue.on .aj-photo')), 'Ajouter : icônes appareil photo et galerie (plus d émojis)');
+ok(await page.locator('.vue.on .aj-photo .ic').count() === 3 && !/📷|🖼/.test(await texte('.vue.on .aj-photo')), 'Ajouter : icônes appareil photo, galerie et menu (plus d émojis)');
 ok(await page.locator('.aj-autres .ic').count() === 4 && await chargees('.aj-autres .ic'), 'Ajouter : une icône sur Refaire, Composer, À la main et Code-barres');
 await page.click('nav button[data-vue="jour"]');
 

@@ -801,6 +801,23 @@ button.alc-c{border:0;padding:0;font-family:inherit;cursor:pointer}
 .pes-l .d{color:var(--soft)}.pes-l .k{font-weight:700;text-align:right}.pes-l .e{text-align:right;min-width:62px}
 .pes-l .e small{color:var(--soft);font-weight:400}
 .aj-photo{display:grid;grid-template-columns:1.4fr 1fr;gap:10px}
+.aj-photo.tr{grid-template-columns:1.3fr 1fr 1fr}
+.aj-photo.tr button{padding:18px 6px;font-size:15px}
+.aj-photo .men{border:1px solid var(--rule);background:var(--card);color:var(--ink);font-weight:600;font-size:15px}
+.mj{margin-top:12px;border:1px solid var(--rule);border-radius:14px;background:var(--card);overflow:hidden}
+.mj-t{display:flex;justify-content:space-between;align-items:center;padding:12px 14px 0}.mj-t b{font-size:16px}
+.mj-s{padding:2px 14px 0;font-size:13px;color:var(--soft)}
+.mj .mn-tri{padding:0 14px}
+.mj-l{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-top:1px solid var(--rule);cursor:pointer}
+.mj-l.on{background:color-mix(in srgb,var(--under) 9%,var(--card))}
+.mj-l input{width:22px;height:22px;margin:2px 0 0;flex:none;accent-color:var(--under)}
+.mj-n{flex:1;min-width:0}.mj-n b{display:block;font-size:15px}.mj-n small{display:block;color:var(--soft);font-size:12px;margin-top:1px}
+.mj-k{font-weight:700;font-size:15px;white-space:nowrap}
+.mj-g{padding:8px 14px 2px;font-size:12px;font-weight:700;color:var(--soft);text-transform:uppercase;letter-spacing:.04em;border-top:1px solid var(--rule)}
+.mj-bar{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--rule);padding:10px 14px 12px}
+.mj-bar .pf-quand{margin:0 0 8px}
+.mj-bar .primaire{margin:0}
+.mj-v{padding:14px;color:var(--soft);font-size:14px;display:flex;gap:8px;align-items:center}
 .aj-photo button{border-radius:14px;padding:20px 10px;font-size:17px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:6px}
 .aj-photo .cam{border:0;background:var(--under);color:var(--paper)}
 .aj-photo .gal{border:1px solid var(--rule);background:var(--card);color:var(--ink);font-weight:600;font-size:16px}
@@ -1087,8 +1104,8 @@ button.ns-btn.on{outline:2px solid var(--ink);outline-offset:2px}
 <script>
 "use strict";
 let dernierAppel=0;
-const APP_NUM=128; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
-const APP_VERSION='08/12/2026 13h10';
+const APP_NUM=129; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
+const APP_VERSION='10/12/2026 21h06';
 const VERSION_KEY='suivi.version.installee';
 const S={cle:'suivi.config',cache:'suivi.dernier',chat:'suivi.chat',repas:'suivi.repas',foods:'suivi.foods',pending:'suivi.pending',
   cfg:null,data:null,vue:'jour',reglages:false,insp:null,inspCal:null,crb:{onglet:'poids',per:30},
@@ -2799,9 +2816,10 @@ function vueAjout(d){
     if(A.ajoutEnCours&&((d&&d.catalogue)||[]).length)h+='<section class="rac"><div class="rac-acc o"><div class="rac-tete"><span class="rac-ic">\u25a6</span>'+
       '<span class="rac-t"><b>Mes aliments</b><small>Touche + puis Ajouter à ce repas</small></span></div>'+blocComposer(d,true)+'</div></section>';
     if(!A.ajoutEnCours&&A.etat!=='envoi'&&!S.rac.ouvR)h+=rangPreferes();
-    h+='<section><h2>Photo du repas</h2><input id="a-photo" type="file" accept="image/*" capture="environment" style="display:none"><input id="a-galerie" type="file" accept="image/*" style="display:none">';
+    h+='<section><h2>Photo du repas</h2><input id="a-photo" type="file" accept="image/*" capture="environment" style="display:none"><input id="a-galerie" type="file" accept="image/*" style="display:none"><input id="a-menu-f" type="file" accept="image/*" style="display:none">';
     if(A.apercu)h+='<div class="aj-apercu"><img src="'+A.apercu+'" alt="Aperçu du plat"><div class="taille">'+Math.round(A.taille/1024)+' Ko à envoyer</div><button class="lien" id="a-retire">Retirer la photo</button></div>';
-    h+='<div class="aj-photo"><button class="cam" id="a-cam">'+ico('photo','ph')+(A.apercu?'Reprendre':'Appareil photo')+'</button><button class="gal" id="a-gal">'+ico('galerie','ph')+'Galerie</button></div></section>';
+    h+='<div class="aj-photo tr"><button class="cam" id="a-cam">'+ico('photo','ph')+(A.apercu?'Reprendre':'Appareil photo')+'</button><button class="gal" id="a-gal">'+ico('galerie','ph')+'Galerie</button><button class="men" id="a-menu"'+(A.menu&&A.menu.etat==='envoi'?' disabled':'')+'>'+ico('livre','ph')+'Menu</button></div>'+
+      (A.menu?panneauMenuAj():'<p class="note">Menu : photographie la carte, coche ton ou tes plats.</p>')+'</section>';
     h+='<section><h2>'+(A.apercu?'Précision (facultatif)':'Ou décris-le')+'</h2><textarea id="a-desc" placeholder="Ex : 200 g de poulet, moitié du plat, x2">'+esc(A.desc)+'</textarea>';
     const pret=!!(A.photo||A.desc.trim());
     const lbl=A.ajoutEnCours?'Analyser et ajouter':'Analyser';
@@ -4726,6 +4744,35 @@ function conseilMenu(plats){
   const top=t.slice(0,2);
   return {top:top,evite:tous.filter(p=>(p.purines_risque||0)>300&&top.indexOf(p)<0).sort((a,b)=>b.purines_risque-a.purines_risque).slice(0,2)};
 }
+// Ajouter › Menu : la carte lue, un plat ou plusieurs à cocher, une barre d'enregistrement collée en bas
+function panneauMenuAj(){
+  const M=S.ajout.menu;if(!M)return '';
+  if(M.etat==='envoi')return '<div class="mj"><div class="mj-v"><span class="attente"></span>Lecture du menu…</div></div>';
+  if(M.etat==='ko')return '<div class="mj"><div class="mj-t"><b>Carte non lue</b><button class="lien" id="mj-ferme">Fermer</button></div><div class="mj-v">'+esc(M.message||'Lecture impossible.')+'</div></div>';
+  const P=M.plats||[],pur=P.some(p=>p.purines_risque!==undefined),tri=M.tri||'menu';
+  let l=P.map((p,j)=>({p:p,j:j}));
+  const secs=[];l.forEach(x=>{const k=x.p.section||'';if(secs.indexOf(k)<0)secs.push(k);});
+  const cmp=tri==='kcal'?(a,b)=>a.p.kcal-b.p.kcal:tri==='prot'?(a,b)=>b.p.prot-a.p.prot:tri==='pur'?(a,b)=>(a.p.purines_risque||0)-(b.p.purines_risque||0):(a,b)=>a.j-b.j;
+  l.sort((a,b)=>secs.indexOf(a.p.section||'')-secs.indexOf(b.p.section||'')||cmp(a,b));
+  let h='<div class="mj"><div class="mj-t"><b>Carte lue · '+P.length+' plat'+(P.length>1?'s':'')+'</b><button class="lien" id="mj-ferme">Fermer</button></div>'+
+    '<div class="mj-s">Portions standard de restaurant'+(tagIA(M)?' · '+tagIA(M):'')+'</div>';
+  if(!P.length)return h+'<div class="mj-v">Je n’ai lu aucun plat sur cette photo.</div></div>';
+  h+='<div class="mn-tri">Trier :'+[['menu','Ordre du menu'],['kcal','Moins de kcal'],['prot','Protéines']].concat(pur?[['pur','Moins de purines']]:[]).map(t=>'<button data-mjtri="'+t[0]+'"'+(tri===t[0]?' class="on"':'')+'>'+t[1]+'</button>').join('')+'</div>';
+  let der=null;
+  l.forEach(x=>{const p=x.p,k=x.j;
+    if(secs.length>1&&(p.section||'')!==der){der=p.section||'';h+='<div class="mj-g">'+esc(der||'Autres')+'</div>';}
+    const on=!!M.sel[k];
+    h+='<label class="mj-l'+(on?' on':'')+'"><input type="checkbox" data-mjck="'+k+'"'+(on?' checked':'')+'><span class="mj-n"><b>'+esc(p.nom)+'</b>'+
+      (p.description||p.confiance==='faible'?'<small>'+esc(p.description||'')+(p.description&&p.confiance==='faible'?' · ':'')+(p.confiance==='faible'?'confiance faible':'')+'</small>':'')+
+      '<small>P '+nb(p.prot)+' · L '+nb(p.lip)+' · G '+nb(p.gluc)+(pur?' · '+nb(p.purines_risque||0)+' mg purines':'')+'</small></span><span class="mj-k">'+nb(p.kcal)+' kcal</span></label>';});
+  if((M.illisible||[]).length)h+='<div class="mj-s">Non lus ou douteux : '+M.illisible.map(esc).join(' ; ')+'</div>';
+  if(M.note)h+='<div class="mj-s">'+esc(M.note)+'</div>';
+  const ch=P.filter((p,j)=>M.sel[j]),tot=ch.reduce((a,p)=>a+(Number(p.kcal)||0),0);
+  S.pref=S.pref||{cr:null,gerer:false};
+  h+='<div class="mj-bar">'+quandPref(S.pref.cr||repasParHeure())+'<button class="primaire" id="mj-enreg"'+(ch.length?'':' disabled')+'>'+
+    (ch.length?'Enregistrer '+ch.length+' plat'+(ch.length>1?'s':'')+' · '+ch.map(p=>nb(p.kcal)).join(' + ')+(ch.length>1?' · '+nb(tot)+' kcal':' kcal'):'Coche un plat pour l’enregistrer')+'</button></div></div>';
+  return h;
+}
 // Réponse de l'action « menu » : plats lus par rubrique de la carte (tri dans chaque rubrique), conseil de 2 plats, « + » ajoute un plat au repas.
 function bulleMenu(m,i){
   const d=m.menu,tri=d.tri||'menu',P=d.plats||[];
@@ -6280,6 +6327,38 @@ function brancher(){
     const t=Math.max(1,Math.min(jm,Math.round(((e.clientX-r.left)/r.width*330-x0)/(x1-x0)*jm)));S.jour.projDate=plusJours(auj(),t);rendre();});
   on('#a-cam','click',()=>{const f=$('#a-photo');if(f)f.click();});
   on('#a-gal','click',()=>{const f=$('#a-galerie');if(f)f.click();});
+  // Ajouter › Menu : lire la carte, cocher les plats, enregistrer d'un toucher
+  on('#a-menu','click',()=>{const f=$('#a-menu-f');if(f){f.value='';f.click();}});
+  on('#a-menu-f','change',async e=>{
+    const f=e.target.files&&e.target.files[0],A=S.ajout;
+    if(!f||(A.menu&&A.menu.etat==='envoi'))return;
+    const iaOrdre=piaListe();
+    if(!iaOrdre.length){S.piaOuv=true;rendre();return;}
+    const M=A.menu={etat:'envoi',plats:[],sel:{},tri:'menu'};
+    rendre();
+    try{
+      const ph=await redim(f,{max:1400,plafond:650000,min:1100});
+      const r=await appel({action:'menu',photo:ph.b64,mime:'image/jpeg',ia_ordre:iaOrdre});
+      if(A.menu!==M)return;
+      Object.assign(M,{etat:'ok',plats:r.plats||[],illisible:r.illisible||[],note:r.note||'',ia:r.ia||''});
+    }catch(err){if(A.menu!==M)return;Object.assign(M,{etat:'ko',message:err.message});}
+    rendre();
+  });
+  on('#mj-ferme','click',()=>{S.ajout.menu=null;rendre();});
+  document.querySelectorAll('[data-mjtri]').forEach(b=>b.addEventListener('click',()=>{const M=S.ajout.menu;if(M){M.tri=b.dataset.mjtri;rendre();}}));
+  document.querySelectorAll('[data-mjck]').forEach(b=>b.addEventListener('change',()=>{const M=S.ajout.menu;if(M){M.sel[b.dataset.mjck]=b.checked;rendre();}}));
+  on('#mj-enreg','click',async()=>{
+    const A=S.ajout,M=A.menu;if(!M||M.etat!=='ok')return;
+    const ch=M.plats.filter((p,j)=>M.sel[j]);if(!ch.length)return;
+    const als=ch.map(p=>{const al={nom:p.nom,quantite:'1 portion (menu)',kcal:p.kcal,prot:p.prot,lip:p.lip,gluc:p.gluc,fibres:0,sucres:0,sodium:0,satures:0,sucres_ajoutes:0};
+      if(p.purines_risque!==undefined)Object.assign(al,{famille:'',grammes:0,purines:p.purines_risque,purines_risque:p.purines_risque,alcool:0,sucree:0});return al;});
+    S.pref=S.pref||{cr:null,gerer:false};
+    prendreRepas({l:{aliments:als,repas:''}},S.pref.cr||repasParHeure(),'Plat'+(ch.length>1?'s':'')+' lu'+(ch.length>1?'s':'')+' sur un menu : portion de restaurant estimée.');
+    if(A.resultat)A.resultat.ia=M.ia||'';
+    A.menu=null;
+    ecrireRepasCache();hautPage();
+    await enregistrer(auj());
+  });
   document.querySelectorAll('[data-ouvre]').forEach(l=>{
     const bascule=()=>{
       if(l.classList.contains('rep-ligne')){
