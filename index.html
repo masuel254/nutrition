@@ -685,6 +685,8 @@ details.aide summary{font-size:13px;color:var(--soft);cursor:pointer}
 .adm-chip.non{background:var(--creux);color:var(--soft)}.adm-chip.haiku{background:color-mix(in srgb,var(--ambre) 20%,transparent);color:var(--ambre)}.adm-chip.oui{background:color-mix(in srgb,var(--under) 22%,transparent);color:var(--under)}
 .adm-e{width:62px;text-align:right;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;flex:none}.adm-e.vide{color:var(--soft);font-weight:400}.adm-e.chaud{color:var(--over)}
 .adm-chev{color:var(--soft);flex:none}
+.pt-al{position:relative}.pt-al::after{content:'';position:absolute;top:1px;right:1px;width:9px;height:9px;border-radius:50%;background:var(--rouge);box-shadow:0 0 0 2px var(--card)}
+.adm-al-l{display:flex;gap:8px;padding:9px 2px;border-bottom:1px solid var(--rule);font-size:14px;line-height:1.35}.adm-al-l small{display:block;color:var(--soft);font-size:12px}.adm-al-l.neuf{font-weight:600}.adm-al-l.neuf::before{content:'';flex:none;width:7px;height:7px;margin-top:6px;border-radius:50%;background:var(--rouge)}
 .adm-fab{display:block;width:100%;margin-top:12px;background:var(--ink);color:var(--paper);font-weight:700;padding:13px;border-radius:12px;font-size:15px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .adm-sh .adm-stat{display:flex;gap:8px;margin:12px 0 4px}.adm-stat div{flex:1;background:var(--creux);border-radius:10px;padding:9px 4px;text-align:center}.adm-stat b{display:block;font-size:17px}.adm-stat small{font-size:11.5px;color:var(--soft)}
 .adm-opts{display:flex;flex-direction:column;gap:8px;margin:12px 0 4px}
@@ -1105,8 +1107,8 @@ button.ns-btn.on{outline:2px solid var(--ink);outline-offset:2px}
 <script>
 "use strict";
 let dernierAppel=0;
-const APP_NUM=133; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
-const APP_VERSION='10/12/2026 22h40';
+const APP_NUM=134; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
+const APP_VERSION='10/12/2026 23h58';
 const VERSION_KEY='suivi.version.installee';
 const S={cle:'suivi.config',cache:'suivi.dernier',chat:'suivi.chat',repas:'suivi.repas',foods:'suivi.foods',pending:'suivi.pending',
   cfg:null,data:null,vue:'jour',reglages:false,insp:null,inspCal:null,crb:{onglet:'poids',per:30},
@@ -1114,7 +1116,7 @@ const S={cle:'suivi.config',cache:'suivi.dernier',chat:'suivi.chat',repas:'suivi
     scan:{ouvert:false,etat:null,message:'',produit:null,mode:'portion',qte:0,mult:1}},
   foods:[],recentsOuv:false,jour:{onglet:'repas',alerteOuv:false,date:null,repOuv:{},projDate:null},jn:{ouv:null,nbSem:4,charge:{},err:{},ev:{}},rac:{ouvR:false,ouvC:false,crR:null,crC:null,sel:{},q:'',msg:'',liste:[]},file:[],att:[],attFait:null,attEtat:null,attDernier:0,man:{ouvert:false,als:[],msg:'',cr:null},courbeVue:'poids',
   pesée:{etat:null,message:'',val:null},regl:{obj:null,ecart:null},regTab:'objectif',prof:{etat:null,message:'',sexe:null},
-  adm:{etat:null,message:'',comptes:null,invitations:[],cree:null,prenom:''},cpt:{etat:null,message:''},ins:null,gt:{quand:'auj',date:'',art:null,int:null,rem:'',etat:null,message:''},para:{etat:null,message:''},coach:{fil:[],etat:null},
+  adm:{etat:null,message:'',comptes:null,invitations:[],cree:null,prenom:'',alertes:[],vu:0,nonLues:0,sonde:false,alTout:false,fichier:null},cpt:{etat:null,message:''},ins:null,gt:{quand:'auj',date:'',art:null,int:null,rem:'',etat:null,message:''},para:{etat:null,message:''},coach:{fil:[],etat:null},
   corps:{onglet:'pesee',periodePas:14,selBar:{},pasEtat:null,pasMsg:'',mesEtat:null,mesMsg:'',photoMsg:'',cmpType:'face',cmpA:null,cmpB:null,courbe:'taille'},
   cam:{ouvert:false}};
 
@@ -1482,7 +1484,7 @@ async function rafraichir(){
   const d=await appel({action:'data'});
   dernierAppel=Date.now();
   localStorage.setItem(S.cache,JSON.stringify(d));
-  S.data=d;return d;
+  S.data=d;sonderAlertes();return d;
 }
 
 /* ---------- photo ---------- */
@@ -4882,7 +4884,7 @@ function vueRéglages(d){
     '<div>'+ico('flamme','x')+'Cible<b>'+(r.cible?nb(r.cible):'—')+' <small>kcal</small></b></div>'+
     '<div>Métabolisme<b>'+nb(r.mb)+' <small>kcal</small></b></div><div>Besoins<b>'+nb(r.tdee)+' <small>kcal</small></b></div></div></section>'+
     '<section class="rg-tete"><div class="seg seg-i" role="tablist" id="rg-onglets">';
-  ONG.forEach(x=>{h+='<button role="tab" data-rg="'+x[0]+'" aria-selected="'+(S.regTab===x[0])+'" class="'+(S.regTab===x[0]?'on':'')+'">'+ico(x[2])+x[1]+'</button>';});
+  ONG.forEach(x=>{h+='<button role="tab" data-rg="'+x[0]+'" aria-selected="'+(S.regTab===x[0])+'" class="'+(S.regTab===x[0]?'on':'')+(x[0]==='inviter'&&S.adm.nonLues?' pt-al':'')+'">'+ico(x[2])+x[1]+'</button>';});
   h+='</div></section>'+pan('objectif')+'<section>'+btnEnr()+'<div class="seg" role="tablist" id="g-obj">';
   Object.keys(OBJ_DEF).forEach(k=>{h+='<button role="tab" data-ob="'+k+'" aria-selected="'+(R.obj===k)+'" class="'+(R.obj===k?'on':'')+'">'+OBJ_DEF[k].lib+'</button>';});
   const b=OBJ_DEF[R.obj];
@@ -4986,6 +4988,33 @@ function nivIA(attr,val,dis){return '<span class="niv">'+[['non','Aucune'],['hai
 const NIV_LIB={non:'Gratuit',haiku:'Haiku',oui:'H + S'};
 const NIV_OPT=[['non','Aucune','Gemini, Groq, Gemma : gratuit'],['haiku','Haiku','secours rapide · environ 1 centime l’analyse'],['oui','Haiku + Sonnet','plats complexes en plus · environ 5 centimes l’analyse Sonnet']];
 function nivCompte(u){return u.niveau||(u.ia?'oui':'non');}
+// Alertes du serveur (erreurs du workflow) et notifications (inscriptions, reconnexions), pour l'administrateur
+function majAlertes(r){
+  if(!r||!Array.isArray(r.alertes))return;
+  S.adm.alertes=r.alertes;S.adm.vu=Number(r.alertes_vu)||0;
+  S.adm.nonLues=r.alertes.filter(a=>Number(a.t)>S.adm.vu).length;
+  document.querySelectorAll('#b-reglages,[data-rg="inviter"]').forEach(b=>b.classList.toggle('pt-al',S.adm.nonLues>0));
+}
+function sonderAlertes(){if(S.adm.sonde||!estAdmin())return;S.adm.sonde=true;appel({action:'admin',op:'liste'}).then(majAlertes).catch(()=>{S.adm.sonde=false;});}
+function heureAlerte(t){try{return new Date(Number(t)).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(' ',' à ').replace(':','h');}catch(e){return '';}}
+function blocAlertes(A){
+  const AL=A.alertes||[],vu=A.vu||0,nl=AL.filter(a=>Number(a.t)>vu).length;
+  let h='<div class="adm-t">Alertes'+(nl?' · '+nl+' nouvelle'+(nl>1?'s':''):'')+'</div>';
+  if(!AL.length)return h+'<p class="note" id="adm-al-vide">Aucune alerte : le serveur n’a signalé aucune erreur.</p>';
+  h+='<div id="adm-al">';
+  AL.slice(0,A.alTout?30:5).forEach(a=>{
+    h+='<div class="adm-al-l'+(Number(a.t)>vu?' neuf':'')+'"><span>'+(a.type==='erreur'?'⚠️ ':'')+esc(a.texte)+'<small>'+heureAlerte(a.t)+'</small></span></div>';});
+  h+='</div>';
+  if(nl)h+='<button class="lien" id="adm-al-lu">Tout marquer comme lu</button>';
+  if(AL.length>5&&!A.alTout)h+='<button class="lien" id="adm-al-tout">Voir les '+AL.length+' alertes</button>';
+  return h;
+}
+function blocSauvegarde(A){
+  let h='<div class="adm-t">Sauvegarde</div><p class="note">Toutes les données, enregistrées chaque nuit à 3 h sur le serveur (8 semaines gardées). Les photos n’y sont pas.</p>';
+  if(A.fichier)h+='<button class="primaire" id="adm-sauv-f">Enregistrer '+esc(A.fichier.name)+'</button>';
+  else h+='<button class="lien" id="adm-sauv">Télécharger la dernière sauvegarde</button>';
+  return h;
+}
 function blocAdmin(){
   const A=S.adm;
   let h='<section>';
@@ -4999,6 +5028,7 @@ function blocAdmin(){
       '<div class="adm-leg"><span><i style="background:var(--ambre)"></i>Haiku '+T.h+' · '+euros(eh)+'</span><span><i style="background:var(--under)"></i>Sonnet '+T.s+' · '+euros(es)+'</span><span>plafond 20/jour</span></div></div>';
   }
   // bouton en haut, toujours visible en arrivant sur l'onglet (un bouton « collant » ne tient pas dans la mise en page)
+  h+=blocAlertes(A);
   h+='<button class="adm-fab" id="adm-inviter">＋ Inviter quelqu’un</button>';
   if(A.cree){
     const c=A.cree;
@@ -5031,6 +5061,7 @@ function blocAdmin(){
         (nv&&i.type!=='reconnexion'?'<span class="adm-chip '+nv+'">'+NIV_LIB[nv]+'</span>':'')+
         '<span class="adm-b"><button data-adm-part="'+esc(i.code)+'">Envoyer</button><button data-adm-ann="'+esc(i.code)+'">Annuler</button></span></div>';});
   }
+  h+=blocSauvegarde(A);
   h+='<p class="note">Estimation : environ 1 centime l’appel Haiku et 5 centimes l’appel Sonnet (le vrai montant est sur ta console Anthropic). Plafond commun : 20 appels Claude par jour.</p>';
   h+=aide('<p class="note">Un lien de reconnexion redonne l\'accès à un compte existant (nouveau téléphone, appli supprimée) sans rien ressaisir. Chaque lien ne sert qu\'une fois et expire au bout de 7 jours. Touche une personne pour le créer.</p>','À quoi sert un lien de reconnexion ?');
   return h+'</section>';
@@ -6074,7 +6105,7 @@ function bandeau(d){
   // données plus anciennes que le jour du téléphone ; plus récentes = décalage horaire avec le serveur (Paris) : rien
   const perime=!!(d.reference&&d.reference.date&&d.reference.date<auj());
   const perimeT='<div class="perime">Ce relevé date du '+(perime?jjmm(d.reference.date):'')+' : il se met à jour dès que l’appli joint le serveur.</div>';
-  const btns='<div class="btns"><button class="roue" id="b-reglages">'+(S.reglages?'Fermer':ico('reglages','x')+'Réglages')+'</button></div>';
+  const btns='<div class="btns"><button class="roue'+(S.adm.nonLues?' pt-al':'')+'" id="b-reglages">'+(S.reglages?'Fermer':ico('reglages','x')+'Réglages')+'</button></div>';
   // hors de l'écran Jour : une seule ligne (titre de l'écran), les chiffres restent sur Jour
   if(S.reglages||S.vue!=='jour'){
     const t=S.reglages?'Réglages':({ajout:'Ajouter',courbes:'Progrès',journal:'Journal',coach:'Coach'}[S.vue]||'Suivi');
@@ -6083,7 +6114,7 @@ function bandeau(d){
   // écran Jour : prénom, date, mode et Réglages sur une seule ligne
   return '<div class="bandeau une"><div class="qui"><h1>'+esc(d.profil.prenom||'Suivi')+
     ' <span class="lejour">'+dateLongue(jourPasse())+'</span></h1>'+m+
-    '<button class="rg" id="b-reglages" aria-label="Réglages">'+ico('reglages')+'</button></div>'+(perime?perimeT:'')+'</div>';
+    '<button class="rg'+(S.adm.nonLues?' pt-al':'')+'" id="b-reglages" aria-label="Réglages">'+ico('reglages')+'</button></div>'+(perime?perimeT:'')+'</div>';
 }
 
 const VUES=[
@@ -6246,7 +6277,7 @@ function brancher(){
     });
   });
   on('#b-reglages','click',()=>{fermerAdmVolet();S.reglages=!S.reglages;S.regl.sale=false;S.regl.qr=null;S.para.etat=null;S.regl.obj=null;S.prof.etat=null;S.cpt.etat=null;
-    S.adm.comptes=null;S.adm.etat=null;S.adm.cree=null;rendre();hautPage();});
+    S.adm.comptes=null;S.adm.etat=null;S.adm.cree=null;S.adm.fichier=null;S.adm.alTout=false;rendre();hautPage();});
   on('#g-actualiser','click',async e=>{
     e.target.disabled=true;e.target.textContent='Actualisation…';
     try{await actualiserApplication();await rafraichir();}
@@ -6958,7 +6989,7 @@ function brancher(){
     S.adm.etat='envoi';rendre();
     try{
       const r=await appel(Object.assign({action:'admin'},corps));
-      S.adm.comptes=r.comptes||[];S.adm.invitations=r.invitations||[];
+      S.adm.comptes=r.comptes||[];S.adm.invitations=r.invitations||[];majAlertes(r);
       if(r.cree)S.adm.cree=r.cree;
       S.adm.etat='ok';S.adm.message=msgOk||'';
     }catch(err){S.adm.etat='ko';S.adm.message=err.message;if(S.adm.comptes===null)S.adm.comptes=[];}
@@ -6966,7 +6997,7 @@ function brancher(){
   }
   if($('#adm-inviter')&&S.adm.comptes===null&&S.adm.etat!=='charge'&&S.adm.etat!=='ko'){
     S.adm.etat='charge';
-    appel({action:'admin',op:'liste'}).then(r=>{S.adm.comptes=r.comptes||[];S.adm.invitations=r.invitations||[];S.adm.etat=null;})
+    appel({action:'admin',op:'liste'}).then(r=>{S.adm.comptes=r.comptes||[];S.adm.invitations=r.invitations||[];majAlertes(r);S.adm.etat=null;})
       .catch(err=>{S.adm.comptes=[];S.adm.etat='ko';S.adm.message=err.message;}).then(()=>{if(S.reglages)rendre();});
   }
   const LIBN={non:'coupées',haiku:'limitées à Haiku',oui:'ouvertes (Haiku + Sonnet)'};
@@ -7008,6 +7039,25 @@ function brancher(){
     });
   }
   on('#adm-inviter','click',voletInvitation);
+  on('#adm-al-lu','click',()=>admin({op:'vu'},''));
+  on('#adm-al-tout','click',()=>{S.adm.alTout=true;rendre();});
+  // sauvegarde : 1) lecture sur le serveur, 2) partage du fichier dans le geste (iOS refuse le partage après une attente réseau)
+  on('#adm-sauv','click',async e=>{
+    const b=e.currentTarget;b.disabled=true;b.textContent='Préparation…';
+    try{
+      const r=await appel({action:'admin',op:'sauvegarde'});
+      let j={};try{j=JSON.parse(r.sauvegarde);}catch(x){throw new Error('Sauvegarde illisible.');}
+      const nom='sauvegarde_nutrition_'+(j.sauvegarde||auj())+'.json';
+      S.adm.fichier=new File([r.sauvegarde],nom,{type:'application/json'});
+      S.adm.etat='ok';S.adm.message='Sauvegarde du '+jjmm(j.sauvegarde||auj())+' prête ('+Math.round(r.sauvegarde.length/1024)+' Ko).';
+    }catch(err){S.adm.etat='ko';S.adm.message=err.message;}
+    rendre();
+  });
+  on('#adm-sauv-f','click',()=>{
+    const f=S.adm.fichier;if(!f)return;
+    if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(()=>{});
+    else{const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),10000);}
+  });
   document.querySelectorAll('[data-adm-ouv]').forEach(b=>b.addEventListener('click',()=>voletCompte(b.dataset.admOuv)));
   document.querySelectorAll('[data-adm-rec]').forEach(b=>b.addEventListener('click',async()=>{
     if(!await modaleConfirm('Créer un lien de reconnexion pour ce compte ? Il remplacera son code d\'accès actuel quand il sera utilisé.',{ok:'Créer'}))return;

@@ -67,6 +67,8 @@ const PRODUITS = {
 };
 const COMPTES = [{ uid: 'u1', prenom: 'Test', statut: 'actif', role: 'administrateur', telegram: true, ia: true, niveau: 'oui', claude: { a: 5, c: 2, h: 6, s: 1 } },
   { uid: 'u2', prenom: 'Hugo', statut: 'actif', role: 'utilisateur', telegram: false, ia: false, niveau: 'non', claude: { a: 0, c: 0, h: 0, s: 0 } }];
+const ALERTES = Array.from({ length: 7 }, (_, i) => ({ t: Date.now() - i * 3600000, type: i === 1 ? 'inscription' : 'erreur', texte: i === 1 ? '👋 Hugo vient de créer son compte' : 'Erreur dans Agent Nutrition · nœud Read Users API : quota ' + i }));
+let alVu = Date.now() - 3.5 * 3600000;
 let enrDelai = 0, enrRefus = '', enr503 = false, dataDelai = 0, noteKO = false; // dataDelai : action data lente (réveil le matin) // enregistrer : réponse lente, refus, panne serveur
 const appels = []; let reponseVide = 1, ia503 = true, secoursTest = false, menuKO = false, ancienFav = false, iaRep = null;
 await page.route('https://app.test/**', r => {
@@ -111,8 +113,10 @@ await page.route('https://api.test/**', async r => {
   }
   if (q.action === 'favoris') return json(ancienFav ? { ok: true, favoris: q.favoris } : { ok: true, favoris: q.favoris, repas_favoris: q.repas_favoris || [] });
   if (q.action === 'invite') return q.profil ? json({ ok: true, token: 'TOKNEUF', prenom: q.profil.prenom }) : (q.invite === 'ABCD-EFGH' ? json({ ok: true, besoin_profil: true, prenom: 'Hugo' }) : json({ ok: false, erreur: 'Code inconnu.' }));
-  if (q.action === 'admin') { if (q.op === 'ia') { const u = COMPTES.find(x => x.uid === q.uid); if (u) { u.niveau = q.niveau; u.ia = q.niveau !== 'non'; } }
-    return json({ ok: true, comptes: COMPTES, invitations: [], cree: q.op === 'inviter' ? { code: 'ZR4T-8HNW', type: 'inscription', prenom: q.prenom, expire: jour(7) } : undefined }); }
+  if (q.action === 'admin') { if (q.op === 'vu') alVu = Date.now();
+    if (q.op === 'sauvegarde') return json({ ok: true, sauvegarde: JSON.stringify({ sauvegarde: '2026-01-04', feuilles: { Users: [], Journal: [] } }) });
+    if (q.op === 'ia') { const u = COMPTES.find(x => x.uid === q.uid); if (u) { u.niveau = q.niveau; u.ia = q.niveau !== 'non'; } }
+    return json({ ok: true, comptes: COMPTES, invitations: [], alertes: ALERTES, alertes_vu: alVu, cree: q.op === 'inviter' ? { code: 'ZR4T-8HNW', type: 'inscription', prenom: q.prenom, expire: jour(7) } : undefined }); }
   if (q.action === 'params') { if (q.reperes) DATA.reference.reperes = q.reperes; return json({ ok: true, objectif: q.objectif, cible: 3000, activite: 'Sedentaire', mode: 'Prise de masse' }); }
   if (q.action === 'data' && dataDelai) await new Promise(f => setTimeout(f, dataDelai));
   return json(DATA);
@@ -295,7 +299,15 @@ ok(pa && pa.objectif === 'prise' && pa.ecart_kcal === 300 && !('cible' in pa), '
 ok(await page.locator('#rg-onglets [data-rg]').count() === 5 && await page.locator('[data-rgp="reperes"]').isHidden(), 'Réglages en onglets (5 pour l administrateur)');
 await page.click('[data-rg="reperes"]');
 ok(await page.locator('#ch-macros').isVisible() && await page.locator('#g-ecart').isHidden(), 'onglet Repères : macros visibles, objectif masqué');
-await page.click('[data-rg="inviter"]');
+ok(await page.locator('#b-reglages.pt-al').count() === 1 && await page.locator('[data-rg="inviter"].pt-al').count() === 1 && appels.filter(a => a.action === 'admin').length >= 1, 'alertes : pastille sur Réglages et sur l onglet Inviter (4 non lues)');
+await page.click('[data-rg="inviter"]'); await page.waitForSelector('#adm-al');
+ok(await page.locator('#adm-al .adm-al-l').count() === 5 && await page.locator('#adm-al .adm-al-l.neuf').count() === 4 && /4 nouvelles/i.test(await texte('[data-rgp="inviter"]')) && /👋 Hugo/.test(await texte('#adm-al')), 'alertes : 5 dernières affichées, 4 nouvelles, notification d inscription comprise');
+await page.click('#adm-al-tout');
+ok(await page.locator('#adm-al .adm-al-l').count() === 7, 'alertes : « Voir les 7 alertes »');
+await page.click('#adm-al-lu'); await page.waitForTimeout(300);
+ok(appels.some(a => a.action === 'admin' && a.op === 'vu') && await page.locator('.adm-al-l.neuf').count() === 0 && await page.locator('#b-reglages.pt-al').count() === 0 && await page.locator('#adm-al-lu').count() === 0, 'alertes : tout marquer comme lu efface les pastilles');
+await page.click('#adm-sauv'); await page.waitForSelector('#adm-sauv-f');
+ok(/sauvegarde_nutrition_2026-01-04\.json/.test(await texte('#adm-sauv-f')) && /Sauvegarde du 04\/01 prête/.test(await texte('[data-rgp="inviter"]')) && appels.some(a => a.op === 'sauvegarde'), 'sauvegarde : téléchargée depuis le serveur, prête à enregistrer');
 await page.click('#adm-inviter'); await page.waitForSelector('#adm-creer');
 ok(await page.locator('[data-niv-i="non"].on').count() === 1, 'IA payantes : nouvelle invitation à « Aucune » par défaut');
 await page.fill('#adm-prenom', 'Hugo'); await page.click('#adm-creer'); await page.waitForTimeout(300);
@@ -467,6 +479,7 @@ ok(/Profil IA : Défaut/.test(await texte('#pia-t')), 'profil IA : revient à D�
   await pH.click('nav button[data-vue="ajout"]'); await pH.click('#pia-t'); await pH.waitForTimeout(100);
   ok(await pH.locator('.pia-l.lock').count() === 1 && await pH.locator('[data-pia-p="complexe"]').count() === 0 && /coupé par l’administrateur/.test(await pH.locator('.pia').innerText()), 'invité niveau Haiku : Sonnet verrouillé, pas de profil Complexe');
   ok(await pH.evaluate(() => piaListe().join()) === 'flash,lite,groq,haiku,gemma', 'invité niveau Haiku : Défaut garde Haiku en secours');
+  ok(await pH.evaluate(() => !S.adm.sonde) && await pH.locator('#b-reglages.pt-al').count() === 0, 'invité : pas de lecture des alertes, pas de pastille');
   await pH.close(); }
 secoursTest = false;
 

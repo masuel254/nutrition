@@ -1,4 +1,4 @@
-// Test hors n8n des photos d'évolution sur le VPS (workflow v72) : Build Photo API, Photo Row API,
+// Test hors n8n des photos d'évolution sur le VPS (workflow v72, secours Telegram retiré en v73) : Build Photo API, Photo Row API,
 // Build Photo Get, Build Photo Gerer API, Reponse Photo Gerer, et le câblage des nœuds fichier.
 // Lit n8n/Agent_Nutrition.json (absent du dépôt : node tools/recup_workflow.mjs). Données synthétiques.
 // Usage : node tests/n8n_photos_vps.cjs
@@ -33,8 +33,8 @@ const vers = (a, i = 0) => ((C[a] || {}).main || [])[i] || [];
   t(!r[0].json.valide, 'Build Photo Get : la photo d un autre compte est refusée');
   r = await run('Build Photo Get', { 'Auth API': auth({ fichier: 'vps:../../etc/passwd' }), 'Read Mesures G': [{ json: { uid: 'u-test_1', fichier: 'vps:../../etc/passwd' } }] });
   t(r[0].json.chemin === '....etcpasswd', 'Build Photo Get : pas de remontée de dossier dans le chemin');
-  t(vers('Photo Get ok?')[0].node === 'Photo VPS?' && vers('Photo VPS?')[0].node === 'Photo Lit API' && vers('Photo VPS?', 1)[0].node === 'Photo File API'
-    && vers('Photo Lit API')[0].node === 'Photo B64 API' && vers('Photo Lit API', 1)[0].node === 'Respond Photo Get KO', 'câblage : lecture sur le VPS, sinon Telegram');
+  t(vers('Photo Get ok?')[0].node === 'Photo VPS?' && vers('Photo VPS?')[0].node === 'Photo Lit API' && vers('Photo VPS?', 1)[0].node === 'Respond Photo Get KO'
+    && vers('Photo Lit API')[0].node === 'Photo B64 API' && vers('Photo Lit API', 1)[0].node === 'Respond Photo Get KO', 'câblage : lecture sur le VPS (plus de secours Telegram)');
   // suppression
   const mes = [{ json: { uid: 'u-test_1', type: 'photo_face', date: '2026-01-05', row_number: 7, fichier: 'vps:photo_u-test_1_a.jpg' } }, { json: { uid: 'u-test_1', type: 'photo_profil', date: '2026-01-05', row_number: 8, fichier: 'AgAC#99:12' } }];
   r = await run('Build Photo Gerer API', { 'Auth API': auth({ op: 'suppr', type: 'face', date: '2026-01-05' }), 'Read Mesures PG': mes });
@@ -49,6 +49,7 @@ const vers = (a, i = 0) => ((C[a] || {}).main || [])[i] || [];
   r = await run('Photo Vide API', { 'Build Photo Gerer API': [{ json: bg }] });
   t(r[0].json.chemin === 'photo_u-test_1_a.jpg' && r[0].binary.data, 'Photo Vide API : contenu vide pour écraser le fichier');
   t(vers('Archive a effacer?')[0].node === 'Archive VPS?' && vers('Archive VPS?')[0].node === 'Photo Vide API' && vers('Photo Vide API')[0].node === 'Photo Efface API'
-    && vers('Photo Efface API')[0].node === 'Reponse Photo Gerer' && vers('Archive VPS?', 1)[0].node === 'Photo Suppr Archive', 'câblage : effacement sur le VPS, sinon Telegram');
+    && vers('Photo Efface API')[0].node === 'Reponse Photo Gerer' && vers('Archive VPS?', 1)[0].node === 'Reponse Photo Gerer'
+    && !w.nodes.some(n => /telegram/i.test(n.type)), 'câblage : effacement sur le VPS, plus aucun nœud Telegram');
   console.log(ko ? ko + ' échec(s)' : 'Tout est vert.'); process.exit(ko ? 1 : 0);
 })();
