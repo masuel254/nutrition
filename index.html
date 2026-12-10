@@ -813,6 +813,7 @@ button.alc-c{border:0;padding:0;font-family:inherit;cursor:pointer}
 .mj-l input{width:22px;height:22px;margin:2px 0 0;flex:none;accent-color:var(--under)}
 .mj-n{flex:1;min-width:0}.mj-n b{display:block;font-size:15px}.mj-n small{display:block;color:var(--soft);font-size:12px;margin-top:1px}
 .mj-k{font-weight:700;font-size:15px;white-space:nowrap}
+.mj-nl{display:inline-block;width:20px;height:20px;border-radius:5px;color:#fff;font-weight:700;font-size:12px;line-height:20px;text-align:center;margin-right:6px;vertical-align:1px}
 .mj-g{padding:8px 14px 2px;font-size:12px;font-weight:700;color:var(--soft);text-transform:uppercase;letter-spacing:.04em;border-top:1px solid var(--rule)}
 .mj-bar{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--rule);padding:10px 14px 12px}
 .mj-bar .pf-quand{margin:0 0 8px}
@@ -1104,8 +1105,8 @@ button.ns-btn.on{outline:2px solid var(--ink);outline-offset:2px}
 <script>
 "use strict";
 let dernierAppel=0;
-const APP_NUM=132; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
-const APP_VERSION='10/12/2026 22h37';
+const APP_NUM=133; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
+const APP_VERSION='10/12/2026 22h40';
 const VERSION_KEY='suivi.version.installee';
 const S={cle:'suivi.config',cache:'suivi.dernier',chat:'suivi.chat',repas:'suivi.repas',foods:'suivi.foods',pending:'suivi.pending',
   cfg:null,data:null,vue:'jour',reglages:false,insp:null,inspCal:null,crb:{onglet:'poids',per:30},
@@ -4746,25 +4747,28 @@ function conseilMenu(plats){
   const top=t.slice(0,2);
   return {top:top,evite:tous.filter(p=>(p.purines_risque||0)>300&&top.indexOf(p)<0).sort((a,b)=>b.purines_risque-a.purines_risque).slice(0,2)};
 }
+// note A à E d'un plat lu sur la carte (donnée par l'IA à la lecture, workflow v69 et suivants ; absente avant)
+function lettrePlat(p){const L=String((p&&p.lettre)||'').trim().toUpperCase();return /^[ABCDE]$/.test(L)?L:'';}
 // Ajouter › Menu : la carte lue, un plat ou plusieurs à cocher, une barre d'enregistrement collée en bas
 function panneauMenuAj(){
   const M=S.ajout.menu;if(!M)return '';
   if(M.etat==='envoi')return '<div class="mj"><div class="mj-v"><span class="attente"></span>Lecture du menu…</div></div>';
   if(M.etat==='ko')return '<div class="mj"><div class="mj-t"><b>Carte non lue</b><button class="lien" id="mj-ferme">Fermer</button></div><div class="mj-v">'+esc(M.message||'Lecture impossible.')+'</div></div>';
-  const P=M.plats||[],pur=P.some(p=>p.purines_risque!==undefined),tri=M.tri||'menu';
+  const P=M.plats||[],pur=P.some(p=>p.purines_risque!==undefined),tri=M.tri||'menu',nt=P.some(p=>lettrePlat(p));
   let l=P.map((p,j)=>({p:p,j:j}));
   const secs=[];l.forEach(x=>{const k=x.p.section||'';if(secs.indexOf(k)<0)secs.push(k);});
-  const cmp=tri==='kcal'?(a,b)=>a.p.kcal-b.p.kcal:tri==='prot'?(a,b)=>b.p.prot-a.p.prot:tri==='pur'?(a,b)=>(a.p.purines_risque||0)-(b.p.purines_risque||0):(a,b)=>a.j-b.j;
+  const rg=p=>{const L=lettrePlat(p);return L?'ABCDE'.indexOf(L):9;};
+  const cmp=tri==='kcal'?(a,b)=>a.p.kcal-b.p.kcal:tri==='prot'?(a,b)=>b.p.prot-a.p.prot:tri==='pur'?(a,b)=>(a.p.purines_risque||0)-(b.p.purines_risque||0):tri==='note'?(a,b)=>rg(a.p)-rg(b.p)||a.p.kcal-b.p.kcal:(a,b)=>a.j-b.j;
   l.sort((a,b)=>secs.indexOf(a.p.section||'')-secs.indexOf(b.p.section||'')||cmp(a,b));
   let h='<div class="mj"><div class="mj-t"><b>Carte lue · '+P.length+' plat'+(P.length>1?'s':'')+'</b><button class="lien" id="mj-ferme">Fermer</button></div>'+
     '<div class="mj-s">Portions standard de restaurant'+(tagIA(M)?' · '+tagIA(M):'')+'</div>';
   if(!P.length)return h+'<div class="mj-v">Je n’ai lu aucun plat sur cette photo.</div></div>';
-  h+='<div class="mn-tri">Trier :'+[['menu','Ordre du menu'],['kcal','Moins de kcal'],['prot','Protéines']].concat(pur?[['pur','Moins de purines']]:[]).map(t=>'<button data-mjtri="'+t[0]+'"'+(tri===t[0]?' class="on"':'')+'>'+t[1]+'</button>').join('')+'</div>';
+  h+='<div class="mn-tri">Trier :'+[['menu','Ordre du menu']].concat(nt?[['note','Meilleure note']]:[],[['kcal','Moins de kcal'],['prot','Protéines']],pur?[['pur','Moins de purines']]:[]).map(t=>'<button data-mjtri="'+t[0]+'"'+(tri===t[0]?' class="on"':'')+'>'+t[1]+'</button>').join('')+'</div>';
   let der=null;
   l.forEach(x=>{const p=x.p,k=x.j;
     if(secs.length>1&&(p.section||'')!==der){der=p.section||'';h+='<div class="mj-g">'+esc(der||'Autres')+'</div>';}
     const on=!!M.sel[k];
-    h+='<label class="mj-l'+(on?' on':'')+'"><input type="checkbox" data-mjck="'+k+'"'+(on?' checked':'')+'><span class="mj-n"><b>'+esc(p.nom)+'</b>'+
+    h+='<label class="mj-l'+(on?' on':'')+'"><input type="checkbox" data-mjck="'+k+'"'+(on?' checked':'')+'><span class="mj-n"><b>'+(lettrePlat(p)?'<i class="mj-nl" style="background:'+EV_COUL[lettrePlat(p)]+'" aria-label="Note '+lettrePlat(p)+'">'+lettrePlat(p)+'</i>':'')+esc(p.nom)+'</b>'+
       (p.description||p.confiance==='faible'?'<small>'+esc(p.description||'')+(p.description&&p.confiance==='faible'?' · ':'')+(p.confiance==='faible'?'confiance faible':'')+'</small>':'')+
       '<small>P '+nb(p.prot)+' · L '+nb(p.lip)+' · G '+nb(p.gluc)+(pur?' · '+nb(p.purines_risque||0)+' mg purines':'')+'</small></span><span class="mj-k">'+nb(p.kcal)+' kcal</span></label>';});
   if((M.illisible||[]).length)h+='<div class="mj-s">Non lus ou douteux : '+M.illisible.map(esc).join(' ; ')+'</div>';
@@ -6352,7 +6356,10 @@ function brancher(){
       if(p.purines_risque!==undefined)Object.assign(al,{famille:'',grammes:0,purines:p.purines_risque,purines_risque:p.purines_risque,alcool:0,sucree:0});return al;});
     S.pref=S.pref||{cr:null,gerer:false};
     prendreRepas({l:{aliments:als,repas:''}},S.pref.cr||repasParHeure(),'Plat'+(ch.length>1?'s':'')+' lu'+(ch.length>1?'s':'')+' sur un menu : portion de restaurant estimée.');
-    if(A.resultat)A.resultat.ia=M.ia||'';
+    if(A.resultat){A.resultat.ia=M.ia||'';
+      // un seul plat noté sur la carte : sa lettre devient la note du repas (sinon l'IA notera le repas entier)
+      const L=ch.length===1?lettrePlat(ch[0]):'';
+      if(L){A.resultat.evaluation={lettre:L,titre:'',phrase:'Note donnée à la lecture du menu.'};A.resultat.nutriscore=L.toLowerCase();if(A.resultat.ligne)A.resultat.ligne.nutriscore=L.toLowerCase();}}
     A.menu=null;
     ecrireRepasCache();hautPage();
     await enregistrer(auj());

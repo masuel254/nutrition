@@ -93,8 +93,8 @@ await page.route('https://api.test/**', async r => {
   if (q.action === 'repas' && ia503) return json({ ok: false, ia: true, erreur: "L'IA de Google est indisponible pour le moment." }, 503);
   if (q.action === 'menu') return menuKO ? json({ ok: false, ia: true, erreur: 'Menu trop flou pour être lu.' }, 503)
     : json({ ok: true, menu: true, ia: 'flash', note: 'Portions standard de restaurant.', illisible: ['Plat du jour (ligne coupée)'],
-      plats: [{ nom: 'Burger du chef', description: 'boeuf, cheddar, frites', kcal: 1020, prot: 42, lip: 58, gluc: 75, confiance: 'moyenne', purines_risque: 320, type: 'plat' },
-        { nom: 'Salade chèvre chaud', description: '', kcal: 640, prot: 24, lip: 41, gluc: 38, confiance: 'haute', purines_risque: 40, type: 'plat' },
+      plats: [{ nom: 'Burger du chef', description: 'boeuf, cheddar, frites', kcal: 1020, prot: 42, lip: 58, gluc: 75, confiance: 'moyenne', purines_risque: 320, type: 'plat', lettre: 'D' },
+        { nom: 'Salade chèvre chaud', description: '', kcal: 640, prot: 24, lip: 41, gluc: 38, confiance: 'haute', purines_risque: 40, type: 'plat', lettre: 'B' },
         { nom: 'Tarte aux pommes', description: '', kcal: 420, prot: 5, lip: 18, gluc: 60, confiance: 'faible', purines_risque: 0, type: 'dessert' }] });
   if (q.action === 'conseil') return json({ ok: true, texte: 'Bien vu, prends la salade.' });
   if (q.action === 'barcode') return json(PRODUITS[q.code] ? { ok: true, trouve: true, produit: PRODUITS[q.code] } : { ok: true, trouve: false, message: 'Produit introuvable.' });
@@ -883,6 +883,10 @@ ok(await page.locator('.mj').count() === 0, 'Ajouter › Menu : Fermer retire le
 await page.setInputFiles('#a-menu-f', { name: 'menuB.jpg', mimeType: 'image/jpeg', buffer: imgPh });
 await page.waitForSelector('.mj-l');
 ok(await page.locator('.mj-l').count() === 3 && /Carte lue · 3 plats/.test(await texte('.mj')), 'Ajouter › Menu : les 3 plats lus sont listés');
+ok(await page.locator('.mj-nl').count() === 2 && await page.locator('.mj-l', { hasText: 'Salade chèvre chaud' }).locator('.mj-nl').innerText() === 'B', 'Ajouter › Menu : note A à E affichée par plat (absente si l IA n en donne pas)');
+await page.click('[data-mjtri="note"]');
+ok(await page.locator('.mj-n b').first().innerText().then(x => /Salade chèvre chaud/.test(x)) && /Tarte aux pommes/.test(await page.locator('.mj-n b').last().innerText()), 'Ajouter › Menu : tri par meilleure note (plat sans note en dernier)');
+await page.click('[data-mjtri="menu"]');
 ok(await page.locator('#mj-enreg[disabled]').count() === 1, 'Ajouter › Menu : rien de coché, bouton d\'enregistrement désactivé');
 await page.click('[data-mjtri="kcal"]');
 ok(await page.locator('.mj-n b').first().innerText() === 'Tarte aux pommes', 'Ajouter › Menu : tri par moins de kcal');
@@ -902,6 +906,13 @@ ok(await page.locator('.mj').count() === 0, 'Ajouter › Menu : panneau refermé
 ok(await page.evaluate(id => lireANoter().some(x => x.l.id === id), envMenu.id), 'Ajouter › Menu : plats du menu mis en file pour la note de l IA');
 ok(await page.evaluate(() => !sansNoteIA({ id: 'm', ia: 'flash', nutriscore: 'b', aliments: [{ nom: 'Pâtes', quantite: '1 portion (menu)' }] }) && !sansNoteIA({ id: 'm', ia: 'flash', aliments: [{ nom: 'Pâtes', quantite: '200 g' }] })), 'note IA : plat de menu déjà noté ou repas analysé hors menu, pas remis en file');
 await page.evaluate(id => ecrireANoter(lireANoter().filter(x => x.l.id !== id)), envMenu.id);
+await page.evaluate(() => { const A = S.ajout; A.resultat = null; A.etat = null; A.enregistre = null; A.confirm = null; rendre(); });
+await page.setInputFiles('#a-menu-f', { name: 'menuC.jpg', mimeType: 'image/jpeg', buffer: imgPh });
+await page.waitForSelector('.mj-l');
+await page.locator('.mj-l', { hasText: 'Salade chèvre chaud' }).click();
+await page.click('#mj-enreg'); await page.waitForTimeout(500);
+{ const e1 = appels.filter(a => a.action === 'enregistrer').pop();
+  ok(e1.aliments.length === 1 && e1.evaluation && e1.evaluation.lettre === 'B' && e1.nutriscore === 'b' && await page.evaluate(id => !lireANoter().some(x => x.l.id === id), e1.id), 'Ajouter › Menu : un seul plat noté sur la carte, sa lettre est enregistrée (pas de nouvelle note IA)'); }
 
 console.log('Jour : repas déplié');
 await page.click('nav button[data-vue="jour"]');
