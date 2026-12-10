@@ -35,7 +35,7 @@ Lire avant toute modification :
 - **Mettre toujours à jour la section « État » de ce fichier** à chaque livraison (version, nombre de vérifications e2e, dernière section de `docs/ARCHITECTURE.md`), sans demander à Samuel.
 - Workflow : toujours repasser la **mise en page automatique** (`tools/layout.py`) avant de livrer le JSON.
 - Nouveau credential n8n : **demander son ID à Samuel** avant de livrer (jamais de clé dans le JSON).
-- **Commit et push uniquement quand Samuel le demande.** Un push sur `main` met l'appli en ligne pour tout le monde.
+- **Pousser sur `main` d'emblée, sans demander**, une fois les contrôles et tous les tests au vert (consigne de Samuel du 10/12/2026). Un push sur `main` met l'appli en ligne pour tout le monde : jamais avant que tout soit vert, et jamais de secret (`node tools/verif_secrets.mjs`).
 - Fin de tâche : dire en deux ou trois lignes ce qui a changé, les tests passés, et ce que Samuel doit faire
   (pousser, réimporter le workflow dans n8n, ajouter une colonne dans Sheets...).
 
