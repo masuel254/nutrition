@@ -125,7 +125,7 @@ Commandes Claude Code du projet : `/livrer` (contrôles + versions + récapitula
 
 ## État au 10/12/2026
 - Appli v133 (`APP_VERSION` 10/12/2026 22h40), e2e 512 vérifications au vert, dernière entrée détaillée : `docs/ARCHITECTURE.md` sections 36 à 86.
-- Workflow v70 (453 nœuds, feuille Users en cache 5 min, section 87), modifié en ligne par l'API n8n le 10/12 : la copie du PC est en retard, la récupérer (`node tools/recup_workflow.mjs`) avant toute modification locale.
+- Workflow v71 (220 nœuds, bot Telegram retiré, feuille Users en cache 5 min, sections 87 et 88), modifié en ligne par l'API n8n le 10/12 : la copie du PC est en retard, la récupérer (`node tools/recup_workflow.mjs`) avant toute modification locale. Chantier en cours : photos, alertes et sauvegarde hors Telegram, puis Google Sheets remplacé par les Data Tables de n8n.
 - Historique détaillé des versions : `docs/ARCHITECTURE.md` (sections 12 à 25 et tableaux « État » en tête).
 
 ## Hors sujet

@@ -1077,3 +1077,12 @@ Voir la section « État » en tête de ce document et `docs/TESTS.md`.
 - `Build Photo API`, `Build Invite API`, `Build Admin API`, `Build Compte API` lisent `$('Users API')` au lieu de `$('Read Users API')`.
 - Limite connue : `staticData` est enregistré en entier à la fin de chaque exécution ; une mise à jour de la copie peut, rarement, écraser un compteur (`claudeMois`) modifié en même temps par une autre exécution.
 - Test hors n8n : `node tests/n8n_cache_users.cjs` (12 vérifications ; lit `n8n/Agent_Nutrition.json`).
+
+## 88. Workflow v71 : bot Telegram, rappels et bilan du lundi retirés (10/12, fait en ligne par l'API n8n)
+
+- Demande de Samuel : abandonner Telegram et Google Sheets. Première étape : tout ce qui ne servait qu'au bot.
+- Retirés (205 nœuds) : `Telegram Trigger` et tout ce qui n'est atteint que par lui, `Planif Rappels`, `Planif Bilan Hebdo`. Vérifié avant : aucun nœud gardé ne référence un nœud retiré (`$('…')`, `$node[…]`, `lire('…')`).
+- Gardés pour l'instant (dépendent encore de Telegram) : photos de progression (`Photo Send API`, `Photo File API`, `Photo Suppr Archive`), sauvegarde du dimanche (`Send Sauvegarde`), notifications admin (`Notif Admin I`, `Notif Admin R`), workflow d'alertes « Agent Nutrition Alertes ».
+- Restant : 220 nœuds (avec les couloirs de mise en page), 53 nœuds Google Sheets. Webhook contrôlé après publication (jeton bidon : 401 « Jeton invalide »).
+- `tools/layout.py` tolère un groupe vide (plus de groupe Telegram).
+- Suite prévue : photos hors Telegram (stockage à décider, voir le récapitulatif de la session), alertes et sauvegarde dans l'appli (panneau admin, téléchargement), puis migration de toutes les feuilles vers les Data Tables de n8n et abandon de Google Sheets.

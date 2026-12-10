@@ -57,7 +57,7 @@ if reste:
 groupe=lambda l:0 if l['titre'].startswith('APPLI') else (2 if l['titre'].startswith('PLANIF') else 1)
 largeur=lambda l:(max(l['depth'].values())+1)*DX
 GX=[0,0,0];L0=[l for l in lanes if groupe(l)==0];L1=[l for l in lanes if groupe(l)==1]
-GX[1]=max(largeur(l) for l in L0)+900;GX[2]=GX[1]+max(largeur(l) for l in L1)+900
+GX[1]=max((largeur(l) for l in L0),default=0)+900;GX[2]=GX[1]+max((largeur(l) for l in L1),default=0)+900
 YG=[0,0,0];heads=[]
 for lane in lanes:
     g=groupe(lane);y=YG[g];X0=GX[g]
