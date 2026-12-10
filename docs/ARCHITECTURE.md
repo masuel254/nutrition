@@ -1040,3 +1040,8 @@ Voir la section « État » en tête de ce document et `docs/TESTS.md`.
 - État `S.ajout.menu = {etat:'envoi'|'ok'|'ko', plats, illisible, note, ia, tri, sel:{}}`, non persisté. `panneauMenuAj()` : panneau « Carte lue · N plats », tris (ordre, kcal, protéines, purines si présentes), rubriques si la carte en a, cases à cocher (`data-mjck`), barre collée en bas du panneau (`position:sticky`, jamais `fixed`) avec le créneau (`quandPref`, partagé avec les préférés : `S.pref.cr`) et « Enregistrer 2 plats · 640 + 420 · 1 060 kcal ».
 - Enregistrement `#mj-enreg` : `prendreRepas` avec les aliments des plats cochés (même forme que `platVersRepas`), `resultat.ia` = IA qui a lu le menu, puis `enregistrer(auj())` comme les préférés. Rien de coché : bouton désactivé, « Fermer » referme sans rien écrire.
 - Tests e2e « Ajouter › Menu » (14 vérifications) : bouton, erreur de lecture, liste, tri, sélection et total, créneau changé sans perdre la sélection, payload `enregistrer` (2 aliments, 1 060 kcal, IA, créneau), pas de débordement horizontal.
+
+## 83. Coach : photo d'un menu retirée (10/12, appli v130)
+
+- Le scan de menu vit désormais dans Ajouter › Menu (section 82). Retirés du Coach : bloc « Photo d'un menu », champs `#c-photo` / `#c-galerie`, boutons `#c-cam` / `#c-gal` et leurs handlers.
+- Conservés : `bulleMenu` et les boutons « + » / tris, pour que les menus déjà dans la conversation restent lisibles. Les tests e2e injectent un menu dans le fil au lieu de passer par la photo.

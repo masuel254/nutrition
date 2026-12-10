@@ -821,13 +821,13 @@ await mn14.locator('[data-mtri$=":menu"]').click();
 if (process.env.CAPTURE) { await page.evaluate(() => { const b = document.querySelectorAll('.mn-b'); b[b.length - 1].scrollIntoView(); }); await page.screenshot({ path: 'maquettes/v106_menu14.png' }); }
 await page.evaluate(() => { S.coach.fil = []; rendre(); });
 
-console.log('Coach : photo d\'un menu');
+console.log('Coach : menus lus (historique)');
 await vaCoach();
-ok(await page.locator('#c-cam').count() === 1 && await page.locator('#c-gal').count() === 1, 'Coach : boutons appareil photo et galerie');
-await page.setInputFiles('#c-galerie', { name: 'menu.jpg', mimeType: 'image/jpeg', buffer: imgPh });
+ok(await page.locator('#c-cam').count() === 0 && await page.locator('#c-photo').count() === 0 && !/Photo d’un menu/.test(await texte('.vue.on')), 'Coach : plus de photo de menu (déplacée dans Ajouter › Menu)');
+await page.evaluate(async () => { const r = await appel({ action: 'menu', photo: 'x', mime: 'image/jpeg', ia_ordre: ['flash'] });
+  S.coach.fil.push({ role: 'coach', texte: 'Menu analysé : 3 plats lus.', menu: { plats: r.plats, illisible: r.illisible, note: r.note, ia: r.ia, tri: 'menu' } });
+  localStorage.setItem(S.chat, JSON.stringify(S.coach.fil.slice(-20))); rendre(); });
 await page.waitForSelector('table.mn');
-const aMenu = appels.filter(a => a.action === 'menu').pop();
-ok(aMenu && aMenu.photo.length > 100 && aMenu.mime === 'image/jpeg' && Array.isArray(aMenu.ia_ordre) && aMenu.ia_ordre.length > 0, 'menu : photo, type et ordre des IA envoyés');
 ok(await page.locator('table.mn tbody tr').count() === 3 && /Burger du chef/.test(await texte('table.mn tbody tr')) && /1\D?020/.test(await texte('table.mn tbody tr')), 'menu : un plat par ligne avec ses kcal');
 ok(/confiance faible/.test(await texte('table.mn')) && /Plat du jour \(ligne coupée\)/.test(await texte('.mn-ill')) && /Flash/.test(await texte('.mn-b')), 'menu : confiance faible, plat non lu et IA affichés');
 await page.click('[data-mtri$=":kcal"]');
@@ -866,11 +866,6 @@ await page.waitForTimeout(200);
 ok(await page.evaluate(() => { const d = document.getElementById('defile').getBoundingClientRect(), b = [...document.querySelectorAll('.vue.on .bulle.coach')].pop().getBoundingClientRect(); return b.top >= d.top - 1 && b.top < d.bottom - 40; }), 'Coach : après la réponse, la page se cale sur la réponse (pas besoin de remonter)');
 ok(await page.evaluate(() => { const q = document.getElementById('c-q'), sg = document.querySelector('.vue.on .coach-sug'); return !!(q && sg && (q.compareDocumentPosition(sg) & Node.DOCUMENT_POSITION_FOLLOWING)); }), 'Coach : questions toutes prêtes sous la saisie, plus sous la réponse');
 ok(hist.some(m => /Menu analysé : 3 plats lus/.test(m.texte)) && hist.every(m => m.menu === undefined && Object.keys(m).length === 2), 'Coach : envoi d\'une question, historique en texte seul');
-menuKO = true;
-await page.setInputFiles('#c-photo', { name: 'menu2.jpg', mimeType: 'image/jpeg', buffer: imgPh });
-await page.waitForFunction(() => /trop flou/.test(document.body.innerText));
-ok(await page.locator('#c-envoi:not([disabled])').count() === 1, 'menu : erreur affichée dans le fil, Coach de nouveau disponible');
-menuKO = false;
 
 console.log('Ajouter › Menu');
 await page.click('nav button[data-vue="ajout"]');
