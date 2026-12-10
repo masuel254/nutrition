@@ -1548,6 +1548,8 @@ const petits = await page.evaluate(() => [...document.querySelectorAll('input,te
 ok(petits === 0, 'champs en 16 px minimum (pas de zoom iOS)');
 ok(erreurs.length === 0, 'aucune erreur JavaScript' + (erreurs.length ? ' : ' + erreurs.join(' | ') : ''));
 
+{ const sw = (await import('node:fs')).readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  ok(/addAll\(FILES\.map\(u => new Request\(u, \{cache: 'reload'\}\)\)\)/.test(sw) && /fetch\(req\.url, \{cache: 'no-cache'/.test(sw), 'service worker : index.html jamais pris dans le cache HTTP (mise à jour garantie)'); }
 await navigateur.close();
 console.log(echecs ? `\n${echecs} échec(s)` : '\nTout est vert.');
 process.exit(echecs ? 1 : 0);

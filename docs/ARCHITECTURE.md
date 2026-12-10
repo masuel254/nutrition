@@ -1045,3 +1045,9 @@ Voir la section « État » en tête de ce document et `docs/TESTS.md`.
 
 - Le scan de menu vit désormais dans Ajouter › Menu (section 82). Retirés du Coach : bloc « Photo d'un menu », champs `#c-photo` / `#c-galerie`, boutons `#c-cam` / `#c-gal` et leurs handlers.
 - Conservés : `bulleMenu` et les boutons « + » / tris, pour que les menus déjà dans la conversation restent lisibles. Les tests e2e injectent un menu dans le fil au lieu de passer par la photo.
+
+## 84. Service worker : mise à jour sans attendre le cache HTTP (10/12, appli v131)
+
+- Constat de Samuel : v130 poussée, l'iPhone restait en v129 malgré plusieurs actualisations. GitHub Pages sert `index.html` avec `Cache-Control: max-age=600` : pendant 10 min, l'installation du nouveau service worker (`addAll`) et la navigation (`fetch(req)`) pouvaient reprendre l'ancien `index.html` du cache HTTP de Safari, et la nouvelle version mettait l'ancienne appli dans son cache.
+- `sw.js` : installation en `cache: 'reload'` (toujours le serveur), navigation en `fetch(req.url, {cache: 'no-cache'})` (revalidée à chaque ouverture, 304 si rien n'a changé). Le script `sw.js` lui-même est déjà contrôlé hors cache HTTP par le navigateur.
+- Test e2e « service worker : index.html jamais pris dans le cache HTTP ».

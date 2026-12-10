@@ -5,7 +5,7 @@
 // >>> POUR PUBLIER UNE MISE À JOUR : change UNE SEULE ligne, VERSION ci-dessous
 //     (mets la date/heure du jour). Ça suffit à déclencher la bascule
 //     automatique sur l'iPhone : il n'y a JAMAIS à réinstaller l'app.
-const VERSION = '10/12/2026 à 21h19';
+const VERSION = '10/12/2026 à 21h25';
 
 const SHELL = 'suivi-shell-' + VERSION.replace(/[^0-9]/g, '');
 const FILES = ['./', './index.html', './manifest.webmanifest'];
@@ -15,7 +15,9 @@ const OPTIONAL_FILES = ['./icon-192.png', './icon-512.png',
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(SHELL).then(async c => {
-      await c.addAll(FILES);
+      // cache: 'reload' : jamais la copie du cache HTTP (GitHub Pages la garde 10 min), sinon la nouvelle
+      // version pourrait mettre en cache l'ancien index.html et l'iPhone resterait sur l'ancienne appli
+      await c.addAll(FILES.map(u => new Request(u, {cache: 'reload'})));
       await Promise.all(OPTIONAL_FILES.map(url =>
         fetch(url, {cache: 'reload'}).then(r => (r && (r.ok || r.type === 'opaque')) && c.put(url, r)).catch(() => null)
       ));
@@ -56,7 +58,8 @@ self.addEventListener('fetch', e => {
 
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req)
+      // cache: 'no-cache' : toujours revalidé auprès du serveur (304 si rien n'a changé), jamais l'ancienne copie HTTP
+      fetch(req.url, {cache: 'no-cache', credentials: 'same-origin'})
         .then(r => {
           if (r.ok) { const c = r.clone(); caches.open(SHELL).then(k => k.put('./index.html', c)); }
           return r;
