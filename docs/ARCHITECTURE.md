@@ -1108,3 +1108,11 @@ Voir la section « État » en tête de ce document et `docs/TESTS.md`.
 - Appli v134 : `sonderAlertes()` (une fois par session, administrateur seulement, après `rafraichir()`) lit la liste ; `majAlertes()` pose la pastille rouge `.pt-al` sur Réglages et sur l'onglet Inviter tant qu'il y a des alertes non lues. Onglet Inviter : bloc Alertes (5 dernières, « Voir les N alertes », « Tout marquer comme lu ») et bloc Sauvegarde (« Télécharger la dernière sauvegarde » puis « Enregistrer … » qui ouvre la feuille de partage d'iOS dans le geste, sinon téléchargement).
 - Vérifié en vrai par un workflow temporaire (supprimé) : erreur volontaire → alerte écrite dans `alertes.json` (elle apparaît dans la liste : « Test d alerte (verification v73, a ignorer) ») ; sauvegarde lancée à la main → fichier écrit.
 - Tests : `node tests/n8n_alertes.cjs` (18 vérifications), `tests/n8n_photos_vps.cjs` mis à jour, e2e (pastilles, liste, lu, sauvegarde, invité sans lecture).
+
+## 91. Suppression immédiate dans le Journal, notation sans attente (11/12, appli v136)
+
+- Mesure (10/12) : `suppr` prend environ 3 s côté serveur (relecture du Journal entier 1,5 s, effacement de la ligne 1,2 s) et l'appli attendait en plus le rechargement complet (`data`, 6 à 9 s ce soir-là) avant de réafficher.
+- Appli : le repas supprimé quitte l'écran tout de suite (`S.data.journal`), la suppression part ensuite. En cas d'échec, le Journal est relu (ou la ligne remise si la relecture échoue aussi) et l'erreur affichée.
+- Note de l'IA des repas composés : `rafraichir()` lance `noterRepas()` 300 ms après la relecture des données. Avant, seul le tour d'une minute la lançait (jusqu'à 60 s d'attente en plus des 10 à 20 s de l'IA).
+- Côté serveur, le gain viendra de la migration vers les Data Tables (plus de relecture du Journal entier).
+- Tests e2e : suppression retirée sans attendre (serveur lent), confirmée après relecture, refus du serveur (le repas revient avec le message), notation lancée au rechargement.

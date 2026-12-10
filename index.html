@@ -1107,8 +1107,8 @@ button.ns-btn.on{outline:2px solid var(--ink);outline-offset:2px}
 <script>
 "use strict";
 let dernierAppel=0;
-const APP_NUM=135; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
-const APP_VERSION='11/12/2026 00h01';
+const APP_NUM=136; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
+const APP_VERSION='11/12/2026 00h13';
 const VERSION_KEY='suivi.version.installee';
 const S={cle:'suivi.config',cache:'suivi.dernier',chat:'suivi.chat',repas:'suivi.repas',foods:'suivi.foods',pending:'suivi.pending',
   cfg:null,data:null,vue:'jour',reglages:false,insp:null,inspCal:null,crb:{onglet:'poids',per:30},
@@ -1484,7 +1484,10 @@ async function rafraichir(){
   const d=await appel({action:'data'});
   dernierAppel=Date.now();
   localStorage.setItem(S.cache,JSON.stringify(d));
-  S.data=d;sonderAlertes();return d;
+  S.data=d;sonderAlertes();
+  // repas à noter : la note part dès que les données sont relues (sinon le tour d'une minute la retardait)
+  setTimeout(()=>{try{noterRepas();}catch(e){}},300);
+  return d;
 }
 
 /* ---------- photo ---------- */
@@ -7119,12 +7122,19 @@ function brancher(){
       const l=S.data.journal[Number(b.dataset.sup)];
       if(!l)return;
       if(!await modaleConfirm('Supprimer '+(l.detail||l.repas)+' ?',{ok:'Supprimer',danger:true}))return;
-      b.textContent='\u2026';
+      // retiré de l'écran tout de suite, suppression envoyée ensuite (le serveur met quelques secondes) ;
+      // en cas d'échec, le Journal est relu (ou la ligne remise) et l'erreur affichée
+      const J=S.data.journal,i=J.indexOf(l);
+      if(i>=0)J.splice(i,1);
+      rendre();
       try{
         if(l.id)ecrireANoter(lireANoter().filter(x=>x.l.id!==l.id));   // supprimé : plus rien à noter
         await appel({action:'suppr',id:l.id||'',date:l.date,repas:l.repas,detail:l.detail,kcal:l.kcal});
         await rafraichir();
-      }catch(e){await modaleAlert(e.message);}
+      }catch(e){
+        try{await rafraichir();}catch(x){if(S.data.journal===J&&J.indexOf(l)<0)J.splice(Math.max(0,i),0,l);}
+        rendre();await modaleAlert(e.message);
+      }
       rendre();
     });
   });

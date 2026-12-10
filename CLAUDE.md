@@ -130,7 +130,7 @@ Commandes Claude Code du projet : `/livrer` (contrôles + versions + récapitula
 - Nouvelle colonne Sheets : le dire explicitement à Samuel (feuille, nom exact, format Texte brut si date ou clé).
 
 ## État au 10/12/2026
-- Appli v135 (`APP_VERSION` 11/12/2026 00h01), e2e 518 vérifications au vert, dernière entrée détaillée : `docs/ARCHITECTURE.md` sections 36 à 90.
+- Appli v136 (`APP_VERSION` 11/12/2026 00h13), e2e 523 vérifications au vert, dernière entrée détaillée : `docs/ARCHITECTURE.md` sections 36 à 91.
 - Workflow v73 (224 nœuds, plus aucun nœud Telegram, feuille Users en cache 5 min, photos et sauvegarde sur le disque du VPS, alertes dans Réglages › Inviter, sections 87 à 90), modifié en ligne par l'API n8n le 10/12 : la copie du PC est en retard, la récupérer (`node tools/recup_workflow.mjs`) avant toute modification locale. Chantier suivant : Google Sheets remplacé par les Data Tables de n8n.
 - Historique détaillé des versions : `docs/ARCHITECTURE.md` (sections 12 à 25 et tableaux « État » en tête).
 

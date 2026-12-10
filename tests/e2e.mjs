@@ -69,6 +69,7 @@ const COMPTES = [{ uid: 'u1', prenom: 'Test', statut: 'actif', role: 'administra
   { uid: 'u2', prenom: 'Hugo', statut: 'actif', role: 'utilisateur', telegram: false, ia: false, niveau: 'non', claude: { a: 0, c: 0, h: 0, s: 0 } }];
 const ALERTES = Array.from({ length: 7 }, (_, i) => ({ t: Date.now() - i * 3600000, type: i === 1 ? 'inscription' : 'erreur', texte: i === 1 ? '👋 Hugo vient de créer son compte' : 'Erreur dans Agent Nutrition · nœud Read Users API : quota ' + i }));
 let alVu = Date.now() - 3.5 * 3600000;
+let supprDelai = 0, supprRefus = ''; const supprOte = [];
 let enrDelai = 0, enrRefus = '', enr503 = false, dataDelai = 0, noteKO = false; // dataDelai : action data lente (réveil le matin) // enregistrer : réponse lente, refus, panne serveur
 const appels = []; let reponseVide = 1, ia503 = true, secoursTest = false, menuKO = false, ancienFav = false, iaRep = null;
 await page.route('https://app.test/**', r => {
@@ -100,7 +101,10 @@ await page.route('https://api.test/**', async r => {
         { nom: 'Tarte aux pommes', description: '', kcal: 420, prot: 5, lip: 18, gluc: 60, confiance: 'faible', purines_risque: 0, type: 'dessert' }] });
   if (q.action === 'conseil') return json({ ok: true, texte: 'Bien vu, prends la salade.' });
   if (q.action === 'barcode') return json(PRODUITS[q.code] ? { ok: true, trouve: true, produit: PRODUITS[q.code] } : { ok: true, trouve: false, message: 'Produit introuvable.' });
-  if (q.action === 'suppr') return json({ ok: true });
+  if (q.action === 'suppr') { if (supprDelai) await new Promise(f => setTimeout(f, supprDelai));
+    if (supprRefus) return json({ ok: false, erreur: supprRefus });
+    const k = DATA.journal.findIndex(l => (q.id && l.id === q.id) || (!q.id && l.detail === q.detail && l.date === q.date)); if (k >= 0) supprOte.push([k, DATA.journal.splice(k, 1)[0]]);
+    return json({ ok: true }); }
   if (q.action === 'poids') return json({ ok: true, poids: q.poids });
   if (q.action === 'crise') return json({ ok: true });
   if (q.action === 'photo') { const f = 'F' + (++nPhotos) + '#1:' + nPhotos; PHOTOS[f] = q.photo; DATA.photos = DATA.photos.filter(p => !(p.type === q.type && p.date === q.date)).concat([{ date: q.date, type: q.type, fichier: f }]).sort((a, b) => a.date.localeCompare(b.date)); return json({ ok: true, fichier: f, date: q.date, type: q.type }); }
@@ -364,6 +368,25 @@ await page.waitForTimeout(100);
 await page.locator(`.jn-sem [data-st="${vieux}"]`).locator('xpath=..').locator('[data-jt]').first().click();
 await page.waitForTimeout(400);
 ok(appels.some(a => a.action === 'journal' && a.debut === vieux), 'détail ancien chargé à la demande');
+{ // suppression d'un repas : retiré tout de suite, serveur lent ; refus : le repas revient avec le message
+  const nJ = () => page.evaluate(() => S.data.journal.length);
+  const n0 = await nJ(); supprDelai = 1500;
+  await page.evaluate(() => [...document.querySelectorAll('[data-sup]')].find(b => b.offsetParent).click());
+  await page.click('#modale-hote [data-mod="oui"]'); await page.waitForTimeout(150);
+  ok(await nJ() === n0 - 1 && appels.some(a => a.action === 'suppr'), 'Journal : repas supprimé retiré de l écran sans attendre le serveur');
+  await page.waitForTimeout(1800);
+  ok(await nJ() === n0 - 1, 'Journal : suppression confirmée après relecture');
+  supprDelai = 300; supprRefus = 'Ligne introuvable.';
+  await page.evaluate(() => [...document.querySelectorAll('[data-sup]')].find(b => b.offsetParent).click());
+  await page.click('#modale-hote [data-mod="oui"]'); await page.waitForTimeout(100);
+  ok(await nJ() === n0 - 2, 'Journal : second repas retiré tout de suite');
+  await page.waitForSelector('#modale-hote'); 
+  ok(await nJ() === n0 - 1 && /Ligne introuvable/.test(await texte('#modale-hote')), 'Journal : refus du serveur, le repas revient avec le message');
+  await page.click('#modale-hote button');
+  supprDelai = 0; supprRefus = '';
+  while (supprOte.length) { const [k, l] = supprOte.pop(); DATA.journal.splice(k, 0, l); }
+  await page.evaluate(() => rafraichir().then(rendre));
+}
 ok(await page.locator('.vue.on .jn-rt').count() >= 2 && /Matin/.test(await page.locator('.vue.on .jn-rt').first().textContent()), 'Journal : bandeau coloré par repas, dans l\'ordre de la journée');
 ok(await page.locator('.jn-det .ligne').count() > 0, 'repas affichés après chargement');
 {
@@ -375,6 +398,7 @@ ok(await page.locator('.jn-det .ligne').count() > 0, 'repas affichés après cha
 }
 
 console.log('Ajouter');
+const nSupprAjout = appels.filter(a => a.action === 'suppr').length;
 await page.click('nav button[data-vue="ajout"]');
 await page.click('#rac-tr');
 await page.click('[data-rf-aj="0"]');
@@ -383,7 +407,7 @@ const enr = appels.filter(a => a.action === 'enregistrer');
 ok(enr.length === 2 && enr[0].id && enr[0].id === enr[1].id, 'réponse vide rejouée avec le même identifiant (pas de doublon)');
 ok(/enregistrées/.test(await texte('.resu')), 'repas enregistré');
 await page.click('#e-modif'); await page.click('#e-auj'); await page.waitForTimeout(500);
-ok(appels.filter(a => a.action === 'enregistrer').pop().id === enr[0].id && !appels.some(a => a.action === 'suppr'), 'modifier met à jour la même ligne');
+ok(appels.filter(a => a.action === 'enregistrer').pop().id === enr[0].id && appels.filter(a => a.action === 'suppr').length === nSupprAjout, 'modifier met à jour la même ligne');
 ok(enr[0].ia === 'manuel', 'Refaire : enregistré avec ia = manuel');
 await page.click('#a-nouveau');
 if (!(await page.locator('#rac-tc').count())) await page.click('nav button[data-vue="ajout"]');
@@ -1559,6 +1583,8 @@ console.log('Note de l IA pour les nouveaux repas composés');
   await page.evaluate(r => { const x = Object.assign({}, r, { id: 'man7', date: auj() }); aNoter(x); S.data.journal = S.data.journal.filter(l => l.id !== 'man7'); notePause = 0; dernierAppel = Date.now() + 1; }, vieux);
   const e2 = enrs().length; await page.evaluate(() => noterRepas());
   ok(enrs().length === e2 && await page.evaluate(() => lireANoter().length === 0), 'repas supprimé avant sa note : retiré de la file, jamais recréé');
+  ok(await page.evaluate(async () => { let n = 0; const o = window.noterRepas; window.noterRepas = () => { n++; }; await rafraichir(); await new Promise(r => setTimeout(r, 500)); window.noterRepas = o; return n === 1; }),
+    'note IA : lancée dès le rechargement des données, sans attendre le tour d une minute');
   await page.evaluate(() => { window.__noteTest = false; localStorage.removeItem('suivi.anoter.etat'); S.data.journal = S.data.journal.filter(l => !/^man/.test(l.id || '')); S.vue = 'jour'; S.ajout.resultat = null; S.ajout.confirm = null; rendre(); });
 }
 
