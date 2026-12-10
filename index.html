@@ -1104,8 +1104,8 @@ button.ns-btn.on{outline:2px solid var(--ink);outline-offset:2px}
 <script>
 "use strict";
 let dernierAppel=0;
-const APP_NUM=131; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
-const APP_VERSION='10/12/2026 21h25';
+const APP_NUM=132; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
+const APP_VERSION='10/12/2026 22h37';
 const VERSION_KEY='suivi.version.installee';
 const S={cle:'suivi.config',cache:'suivi.dernier',chat:'suivi.chat',repas:'suivi.repas',foods:'suivi.foods',pending:'suivi.pending',
   cfg:null,data:null,vue:'jour',reglages:false,insp:null,inspCal:null,crb:{onglet:'poids',per:30},
@@ -1392,11 +1392,13 @@ const NOTE_CLE='suivi.anoter',NOTE_ETAT='suivi.anoter.etat',NOTE_PAS=20000;   //
 let noteEnCours=false,notePause=0;
 function lireANoter(){try{const v=JSON.parse(localStorage.getItem(NOTE_CLE));return Array.isArray(v)?v.filter(x=>x&&x.l&&x.l.id):[];}catch(e){return [];}}
 function ecrireANoter(f){try{localStorage.setItem(NOTE_CLE,JSON.stringify(f));}catch(e){}}
-// repas composé à la main sans lettre, ou repas scanné sans avis de l'IA (sa lettre éventuelle est le Nutri-Score du produit)
+// repas composé à la main sans lettre, repas scanné ou plats d'un menu sans avis de l'IA (sa lettre éventuelle est le Nutri-Score du produit)
 function sansNoteIA(l){
   if(!(l&&l.id&&Array.isArray(l.aliments)&&l.aliments.length))return false;
   if(l.ia==='manuel')return !/^[abcde]$/i.test(String(l.nutriscore||'').trim());
   if(l.ia==='code-barres')return !(l.evaluation&&typeof l.evaluation==='object'&&l.evaluation.lettre);
+  // plats lus sur un menu (Ajouter › Menu, « + » du Coach) : l'IA a lu la carte sans donner de note
+  if(l.aliments.some(a=>/\(menu\)/.test(String(a&&a.quantite||''))))return !(l.evaluation&&typeof l.evaluation==='object'&&l.evaluation.lettre)&&!/^[abcde]$/i.test(String(l.nutriscore||'').trim());
   return false;
 }
 function aNoter(l){

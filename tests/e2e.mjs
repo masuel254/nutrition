@@ -899,6 +899,9 @@ const envMenu = appels.filter(a => a.action === 'enregistrer').pop();
 ok(nbEnreg() === avantMenu + 1 && envMenu && envMenu.aliments.length === 2 && envMenu.aliments.reduce((t, x) => t + x.kcal, 0) === 1060 && envMenu.ia === 'flash', 'Ajouter › Menu : les 2 plats cochés sont enregistrés (1 060 kcal, IA du menu)');
 ok(/^soir$/i.test(envMenu.repas), 'Ajouter › Menu : créneau Soir transmis');
 ok(await page.locator('.mj').count() === 0, 'Ajouter › Menu : panneau refermé après enregistrement');
+ok(await page.evaluate(id => lireANoter().some(x => x.l.id === id), envMenu.id), 'Ajouter › Menu : plats du menu mis en file pour la note de l IA');
+ok(await page.evaluate(() => !sansNoteIA({ id: 'm', ia: 'flash', nutriscore: 'b', aliments: [{ nom: 'Pâtes', quantite: '1 portion (menu)' }] }) && !sansNoteIA({ id: 'm', ia: 'flash', aliments: [{ nom: 'Pâtes', quantite: '200 g' }] })), 'note IA : plat de menu déjà noté ou repas analysé hors menu, pas remis en file');
+await page.evaluate(id => ecrireANoter(lireANoter().filter(x => x.l.id !== id)), envMenu.id);
 
 console.log('Jour : repas déplié');
 await page.click('nav button[data-vue="jour"]');

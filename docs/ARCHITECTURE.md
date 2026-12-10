@@ -1051,3 +1051,10 @@ Voir la section « État » en tête de ce document et `docs/TESTS.md`.
 - Constat de Samuel : v130 poussée, l'iPhone restait en v129 malgré plusieurs actualisations. GitHub Pages sert `index.html` avec `Cache-Control: max-age=600` : pendant 10 min, l'installation du nouveau service worker (`addAll`) et la navigation (`fetch(req)`) pouvaient reprendre l'ancien `index.html` du cache HTTP de Safari, et la nouvelle version mettait l'ancienne appli dans son cache.
 - `sw.js` : installation en `cache: 'reload'` (toujours le serveur), navigation en `fetch(req.url, {cache: 'no-cache'})` (revalidée à chaque ouverture, 304 si rien n'a changé). Le script `sw.js` lui-même est déjà contrôlé hors cache HTTP par le navigateur.
 - Test e2e « service worker : index.html jamais pris dans le cache HTTP ».
+
+## 85. Note IA : les plats lus sur un menu sont notés aussi (10/12, appli v132)
+
+- Constat de Samuel (capture du Journal) : « SPAGHETTI ALFREDO (1 portion (menu)) » sans lettre. La lecture de menu ne renvoie pas d'avis (`evaluation`) et `sansNoteIA` ne retenait que les repas `manuel` et `code-barres`.
+- `sansNoteIA` : un repas dont un aliment a la quantité « … (menu) » (Ajouter › Menu ou « + » du Coach) et sans lettre est mis en file à l'enregistrement et noté par les IA gratuites comme les repas composés. Les kcal et macros du menu ne changent pas, seule la lettre s'ajoute ; `ia` reste celle qui a lu la carte.
+- Pas de rattrapage (règle de la section 79) : un plat de menu déjà enregistré se note en le rouvrant (✎) puis Enregistrer.
+- Tests e2e : plats du menu mis en file ; plat de menu déjà noté ou repas hors menu non remis en file.
