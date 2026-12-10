@@ -118,6 +118,12 @@ Commandes Claude Code du projet : `/livrer` (contrôles + versions + récapitula
 - Appli : pousser `index.html` + `sw.js` sur `main` → GitHub Pages → bascule automatique sur les iPhone
   (aucune réinstallation). Toujours avec les versions bumpées.
 - Workflow depuis une session cloud : l'API n8n est joignable (`$N8N_URL`, en-tête `X-N8N-API-KEY: $N8N_API_KEY`, variables de l'environnement cloud, jamais recopiées). Workflow principal actif : id `mrlALQs4SSJxZpr9`. GET, sauvegarde dans le scratchpad (jamais dans git), modification ciblée des nœuds, vérification hors n8n, PUT (name, nodes, connections, settings), puis contrôle que `activeVersionId` = `versionId`.
+- Serveur n8n (VPS OVH, Ubuntu, utilisateur `ubuntu`) : conteneur Docker `n8n` lancé par `docker run` (pas de compose),
+  réseau `web` (Caddy le joint par son nom), volumes `n8n_data:/home/node/.n8n` (base SQLite, réglages) et, depuis le 10/12/2026,
+  `n8n_files:/home/node/.n8n-files` (seul dossier où n8n peut lire et écrire des fichiers : photos, sauvegardes). Réglages dans
+  `~/n8n.env`. Toute recréation du conteneur (mise à jour de n8n) doit garder les deux volumes :
+  `sudo docker run -d --name n8n --restart unless-stopped --network web --env-file ~/n8n.env -v n8n_data:/home/node/.n8n -v n8n_files:/home/node/.n8n-files <image>`.
+  Le nœud Execute Command et le module `fs` des nœuds Code sont désactivés (défaut n8n 2) : passer par le nœud « Read/Write Files from Disk ».
 - Workflow : Samuel réimporte `n8n/Agent_Nutrition.json` dans n8n (Import from file, remplace l'existant),
   vérifie les credentials, enregistre et active. Credentials par ID : Groq `XPVXmC8miWlyPE1a`,
   Claude `JoqQ4ay5xIRB9G2C`, Google Sheets `ut38KIHX9AdxsvQy`.
