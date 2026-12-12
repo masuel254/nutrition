@@ -133,7 +133,7 @@ Commandes Claude Code du projet : `/livrer` (contrôles + versions + récapitula
 - Nouvelle colonne : l'ajouter soi-même à la Data Table par l'API n8n (`POST /api/v1/data-tables/{id}/columns`, type `string`), puis l'ajouter aux nœuds d'écriture concernés.
 
 ## État au 10/12/2026
-- Appli v139 (`APP_VERSION` 11/12/2026 00h39), e2e 525 vérifications au vert, dernière entrée détaillée : `docs/ARCHITECTURE.md` sections 36 à 93.
+- Appli v140 (`APP_VERSION` 12/12/2026 19h20), e2e 526 vérifications au vert, dernière entrée détaillée : `docs/ARCHITECTURE.md` sections 36 à 93.
 - Workflow v74 (256 nœuds, données dans les Data Tables de n8n, plus aucun Google Sheets ni Telegram, photos et sauvegarde sur le disque du VPS, alertes dans Réglages › Inviter, sections 87 à 93), modifié en ligne par l'API n8n le 11/12 : la copie du PC est en retard, la récupérer (`node tools/recup_workflow.mjs`) avant toute modification locale.
 - Historique détaillé des versions : `docs/ARCHITECTURE.md` (sections 12 à 25 et tableaux « État » en tête).
 

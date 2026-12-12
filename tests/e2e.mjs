@@ -932,6 +932,7 @@ ok(await page.locator('.mj-n b').first().innerText() === 'Tarte aux pommes', 'Aj
 await page.locator('.mj-l', { hasText: 'Salade chèvre chaud' }).click();
 await page.locator('.mj-l', { hasText: 'Tarte aux pommes' }).click();
 ok(await page.locator('.mj-l.on').count() === 2 && /Enregistrer 2 plats/.test(await texte('#mj-enreg')) && /1.060 kcal/.test(await texte('#mj-enreg')), 'Ajouter › Menu : deux plats cochés, total 1 060 kcal sur le bouton');
+ok(await page.locator('.mj-l.on input:checked').first().evaluate(e => getComputedStyle(e, '::after').content) === '"✅"' && await page.locator('.mj-l:not(.on) input').first().evaluate(e => getComputedStyle(e, '::after').content) !== '"✅"', 'Ajouter › Menu : un plat coché affiche un ✅, un plat non coché non');
 ok(nbEnreg() === avantMenu, 'Ajouter › Menu : cocher n\'enregistre rien');
 await page.click('.mj-bar [data-pf-chg]'); await page.click('.mj-bar [data-pfc="soir"]');
 ok(/Soir/.test(await texte('.mj-bar .pf-quand')) && await page.locator('.mj-l.on').count() === 2, 'Ajouter › Menu : créneau changé sans perdre la sélection');
