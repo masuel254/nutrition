@@ -812,9 +812,10 @@ button.alc-c{border:0;padding:0;font-family:inherit;cursor:pointer}
 .mj .mn-tri{padding:0 14px}
 .mj-l{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-top:1px solid var(--rule);cursor:pointer}
 .mj-l.on{background:color-mix(in srgb,var(--under) 9%,var(--card))}
-.mj-l input{appearance:none;-webkit-appearance:none;width:24px;height:24px;margin:1px 0 0;flex:none;border:2px solid var(--rule);border-radius:7px;background:transparent;display:grid;place-items:center;cursor:pointer}
-.mj-l input:checked{border-color:transparent;background:transparent}
-.mj-l input:checked::after{content:'\2705';font-size:22px;line-height:1}
+.mj-l input{appearance:none;-webkit-appearance:none;width:24px;height:24px;padding:0;margin:1px 0 0;flex:none;box-sizing:border-box;border:2px solid var(--soft);border-radius:7px;background:transparent center/18px 18px no-repeat;cursor:pointer}
+/* case cochée : carré vert plein, coche blanche dessinée (même taille que la case vide) */
+.mj-l input:checked{border-color:var(--under);background-color:var(--under);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5.5 12.5l4.2 4.2L18.5 7.8' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.mj-l input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .mj-n{flex:1;min-width:0}.mj-n b{display:block;font-size:15px}.mj-n small{display:block;color:var(--soft);font-size:12px;margin-top:1px}
 .mj-k{font-weight:700;font-size:15px;white-space:nowrap}
 .mj-nl{display:inline-block;width:20px;height:20px;border-radius:5px;color:#fff;font-weight:700;font-size:12px;line-height:20px;text-align:center;margin-right:6px;vertical-align:1px}
@@ -1109,8 +1110,8 @@ button.ns-btn.on{outline:2px solid var(--ink);outline-offset:2px}
 <script>
 "use strict";
 let dernierAppel=0;
-const APP_NUM=140; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
-const APP_VERSION='12/12/2026 19h20';
+const APP_NUM=141; // numéro de version affiché (Réglages), posé par tools/bump_version.mjs
+const APP_VERSION='12/12/2026 19h27';
 const VERSION_KEY='suivi.version.installee';
 const S={cle:'suivi.config',cache:'suivi.dernier',chat:'suivi.chat',repas:'suivi.repas',foods:'suivi.foods',pending:'suivi.pending',
   cfg:null,data:null,vue:'jour',reglages:false,insp:null,inspCal:null,crb:{onglet:'poids',per:30},

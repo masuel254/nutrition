@@ -1135,3 +1135,9 @@ Voir la section « État » en tête de ce document et `docs/TESTS.md`.
 - La feuille Google reste en l'état (figée au 11/12 0h30), plus lue ni écrite ; Samuel peut la supprimer, ainsi que le credential Google Sheets.
 - Appli v139 : message « Trop de requêtes vers le serveur » (plus « Google Sheets »).
 - Tests : `node tests/n8n_data_tables.cjs` (17 vérifications) ; les autres tests n8n passent sur la v74.
+
+## 94. Ajouter › Menu : vraie case cochée (12/12, appli v141)
+
+- v140 (autre session) affichait l'emoji ✅ dans la case : plus grand que la case, il débordait et se décalait. Samuel : « un truc pro ».
+- `.mj-l input` (apparence native retirée) : case vide 24 px bordée ; cochée, carré vert plein (`--under`) avec une coche blanche dessinée en SVG (image de fond), même taille et même place. `padding:0` obligatoire : la règle générale `input{padding:11px 12px}` gonflait la case à 28 × 26 px.
+- Test e2e : case cochée verte avec coche, 24 × 24 px, case non cochée vide.
